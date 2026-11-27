@@ -1,0 +1,168 @@
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  uniqueIndex,
+  index,
+} from 'drizzle-orm/sqlite-core';
+
+// ---------------------------------------------------------------------------
+// Module 1: Google Search Console
+// ---------------------------------------------------------------------------
+
+export const gscProperties = sqliteTable('gsc_properties', {
+  id: text('id').primaryKey(),
+  siteUrl: text('site_url').notNull().unique(),
+  displayName: text('display_name').notNull(),
+  permissionLevel: text('permission_level').notNull().default('siteOwner'),
+  isMock: integer('is_mock', { mode: 'boolean' }).notNull().default(false),
+  lastSyncedAt: text('last_synced_at').notNull(),
+});
+
+export const gscDailyMetrics = sqliteTable(
+  'gsc_daily_metrics',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    propertyId: text('property_id')
+      .notNull()
+      .references(() => gscProperties.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(), // YYYY-MM-DD
+    clicks: integer('clicks').notNull().default(0),
+    impressions: integer('impressions').notNull().default(0),
+    ctr: real('ctr').notNull().default(0), // 0..1
+    position: real('position').notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex('gsc_daily_property_date_idx').on(table.propertyId, table.date),
+    index('gsc_daily_date_idx').on(table.date),
+  ]
+);
+
+export const gscTopKeywords = sqliteTable(
+  'gsc_top_keywords',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    propertyId: text('property_id')
+      .notNull()
+      .references(() => gscProperties.id, { onDelete: 'cascade' }),
+    periodDays: integer('period_days').notNull().default(28),
+    query: text('query').notNull(),
+    clicks: integer('clicks').notNull().default(0),
+    impressions: integer('impressions').notNull().default(0),
+    ctr: real('ctr').notNull().default(0),
+    position: real('position').notNull().default(0),
+  },
+  (table) => [
+    index('gsc_keywords_property_period_idx').on(
+      table.propertyId,
+      table.periodDays
+    ),
+  ]
+);
+
+export const gscTopPages = sqliteTable(
+  'gsc_top_pages',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    propertyId: text('property_id')
+      .notNull()
+      .references(() => gscProperties.id, { onDelete: 'cascade' }),
+    periodDays: integer('period_days').notNull().default(28),
+    page: text('page').notNull(),
+    clicks: integer('clicks').notNull().default(0),
+    impressions: integer('impressions').notNull().default(0),
+    ctr: real('ctr').notNull().default(0),
+    position: real('position').notNull().default(0),
+  },
+  (table) => [
+    index('gsc_pages_property_period_idx').on(
+      table.propertyId,
+      table.periodDays
+    ),
+  ]
+);
+
+// ---------------------------------------------------------------------------
+// Module 2: Multi-Coolify Server & Project Status
+// ---------------------------------------------------------------------------
+
+export const coolifyInstances = sqliteTable('coolify_instances', {
+  name: text('name').primaryKey(),
+  role: text('role').notNull().default('primary'), // 'primary' | 'failover' | 'secondary'
+  baseUrl: text('base_url').notNull(),
+  reachable: integer('reachable', { mode: 'boolean' }).notNull().default(true),
+  errorMessage: text('error_message'),
+  resourceCount: integer('resource_count').notNull().default(0),
+  isMock: integer('is_mock', { mode: 'boolean' }).notNull().default(false),
+  syncedAt: text('synced_at').notNull(),
+});
+
+export const coolifyResources = sqliteTable(
+  'coolify_resources',
+  {
+    id: text('id').primaryKey(), // `${instanceName}:${resourceType}:${resourceUuid}`
+    instanceName: text('instance_name')
+      .notNull()
+      .references(() => coolifyInstances.name, { onDelete: 'cascade' }),
+    instanceUrl: text('instance_url').notNull(),
+    resourceUuid: text('resource_uuid').notNull(),
+    resourceType: text('resource_type').notNull(), // 'application' | 'service'
+    name: text('name').notNull(),
+    fqdn: text('fqdn'),
+    status: text('status').notNull(), // 'running' | 'stopped' | 'restarting' | 'degraded' | 'unknown'
+    rawStatus: text('raw_status').notNull(),
+    lastDeployedAt: text('last_deployed_at'),
+    repository: text('repository'),
+    isMock: integer('is_mock', { mode: 'boolean' }).notNull().default(false),
+    syncedAt: text('synced_at').notNull(),
+  },
+  (table) => [index('coolify_resources_instance_idx').on(table.instanceName)]
+);
+
+// ---------------------------------------------------------------------------
+// Module 3: UptimeRobot Monitors
+// ---------------------------------------------------------------------------
+
+export const uptimeMonitors = sqliteTable('uptime_monitors', {
+  id: text('id').primaryKey(),
+  friendlyName: text('friendly_name').notNull(),
+  url: text('url').notNull(),
+  status: integer('status').notNull(), // UptimeRobot status code
+  statusLabel: text('status_label').notNull(), // 'up' | 'down' | 'seems_down' | 'paused' | 'unknown'
+  uptime24h: real('uptime_24h').notNull().default(0),
+  uptime7d: real('uptime_7d').notNull().default(0),
+  uptime30d: real('uptime_30d').notNull().default(0),
+  avgResponseTimeMs: integer('avg_response_time_ms'),
+  responseTimesJson: text('response_times_json'), // JSON array of { datetime: number, value: number }
+  isMock: integer('is_mock', { mode: 'boolean' }).notNull().default(false),
+  syncedAt: text('synced_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Sync Logs
+// ---------------------------------------------------------------------------
+
+export const syncLogs = sqliteTable(
+  'sync_logs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    source: text('source').notNull(), // 'all' | 'gsc' | 'coolify' | 'uptimerobot'
+    trigger: text('trigger').notNull(), // 'cron' | 'manual' | 'startup'
+    status: text('status').notNull(), // 'success' | 'partial' | 'error'
+    message: text('message').notNull(),
+    durationMs: integer('duration_ms').notNull().default(0),
+    startedAt: text('started_at').notNull(),
+    finishedAt: text('finished_at').notNull(),
+  },
+  (table) => [index('sync_logs_finished_idx').on(table.finishedAt)]
+);
+
+export type GscPropertyRow = typeof gscProperties.$inferSelect;
+export type GscDailyMetricRow = typeof gscDailyMetrics.$inferSelect;
+export type GscTopKeywordRow = typeof gscTopKeywords.$inferSelect;
+export type GscTopPageRow = typeof gscTopPages.$inferSelect;
+export type CoolifyInstanceRow = typeof coolifyInstances.$inferSelect;
+export type CoolifyResourceRow = typeof coolifyResources.$inferSelect;
+export type UptimeMonitorRow = typeof uptimeMonitors.$inferSelect;
+export type SyncLogRow = typeof syncLogs.$inferSelect;
