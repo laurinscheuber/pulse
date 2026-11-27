@@ -1,0 +1,251 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181b;
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --accent-primary: #38bdf8;
+  --scrollbar-track: #111114;
+  --scrollbar-thumb: #3f3f46;
+
+  accent-color: var(--accent-primary);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  :root,
+  .table-wrapper {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 2px solid var(--scrollbar-track);
+  }
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visually hidden live status announcer (never display: none) */
+.sr-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Responsive & sticky accessible data table */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 75vh);
+  container-type: inline-size;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.table-wrapper:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+
+.ops-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.ops-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: #131317;
+}
+
+.ops-table thead th {
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.625rem 0.75rem;
+}
+
+/* Sortable header button supplies cell padding for uniform alignment */
+.ops-table thead th:has(> button) {
+  padding: 0;
+}
+
+.ops-table thead th > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-block-size: 2rem;
+  padding: 0.625rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.ops-table thead th[data-align="right"] > button {
+  justify-content: flex-end;
+}
+
+.ops-table thead th > button:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.ops-table thead th > button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+  color: var(--text-primary);
+}
+
+/* Sort indicator driven strictly by aria-sort on <th> */
+.ops-table thead th .sort-icon {
+  opacity: 0.3;
+  transition: transform 140ms ease, opacity 140ms ease;
+  flex-shrink: 0;
+}
+
+.ops-table thead th[aria-sort] {
+  color: var(--text-primary);
+}
+
+.ops-table thead th[aria-sort] .sort-icon {
+  opacity: 1;
+  color: var(--accent-primary);
+}
+
+.ops-table thead th[aria-sort="ascending"] .sort-icon {
+  transform: rotate(180deg);
+}
+
+.ops-table tbody th,
+.ops-table tbody td {
+  border-bottom: 1px solid rgba(39, 39, 42, 0.75);
+  padding: 0.625rem 0.75rem;
+  vertical-align: middle;
+}
+
+.ops-table tbody tr:last-child th,
+.ops-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ops-table tbody tr {
+  transition: background-color 100ms ease;
+}
+
+.ops-table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.025);
+}
+
+/* Stacked card layout inside narrow containers */
+@container (width < 560px) {
+  .ops-table--stackable,
+  .ops-table--stackable thead,
+  .ops-table--stackable tbody,
+  .ops-table--stackable tr,
+  .ops-table--stackable th,
+  .ops-table--stackable td {
+    display: block;
+  }
+
+  .ops-table--stackable thead {
+    display: none;
+  }
+
+  .ops-table--stackable tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 0.5rem;
+  }
+
+  .ops-table--stackable tbody tr {
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    background-color: #141418;
+    overflow: hidden;
+  }
+
+  .ops-table--stackable tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background-color: #19191f;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+  }
+
+  .ops-table--stackable tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    text-align: right;
+    border-bottom: 1px solid rgba(39, 39, 42, 0.5);
+  }
+
+  .ops-table--stackable tbody td::before {
+    content: var(--col-label);
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
