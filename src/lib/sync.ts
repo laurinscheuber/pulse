@@ -1,0 +1,450 @@
+import { desc, eq, notInArray } from 'drizzle-orm';
+import { getDb, getSqlite } from '@/db';
+import {
+  coolifyInstances,
+  coolifyResources,
+  gscDailyMetrics,
+  gscProperties,
+  gscTopKeywords,
+  gscTopPages,
+  syncLogs,
+  uptimeMonitors,
+} from '@/db/schema';
+import { fetchCoolifyData, type CoolifyFetchResult } from '@/lib/clients/coolify';
+import { fetchGscData, type GscFetchResult } from '@/lib/clients/gsc';
+import { sendNtfyAlert } from '@/lib/clients/ntfy';
+import {
+  fetchUptimeRobotData,
+  type UptimeFetchResult,
+} from '@/lib/clients/uptimerobot';
+
+export type SyncSource = 'gsc' | 'coolify' | 'uptimerobot';
+export type SyncTrigger = 'cron' | 'manual' | 'startup';
+
+export interface SourceSyncOutcome {
+  source: SyncSource;
+  ok: boolean;
+  isMock: boolean;
+  count: number;
+  warnings: string[];
+  error?: string;
+}
+
+export interface FullSyncResult {
+  status: 'success' | 'partial' | 'error';
+  trigger: SyncTrigger;
+  durationMs: number;
+  startedAt: string;
+  finishedAt: string;
+  outcomes: SourceSyncOutcome[];
+  alreadyRunning?: boolean;
+}
+
+interface GlobalSyncState {
+  activeSync: Promise<FullSyncResult> | null;
+}
+
+const globalForSync = globalThis as unknown as GlobalSyncState;
+
+export function isSyncInProgress(): boolean {
+  return Boolean(globalForSync.activeSync);
+}
+
+function persistGscResult(result: GscFetchResult, syncedAt: string): number {
+  const sqlite = getSqlite();
+  const db = getDb();
+
+  const tx = sqlite.transaction(() => {
+    const propertyIds = result.properties.map((p) => p.id);
+
+    if (propertyIds.length === 0) {
+      db.delete(gscProperties).run();
+      return;
+    }
+
+    db.delete(gscProperties)
+      .where(notInArray(gscProperties.id, propertyIds))
+      .run();
+
+    for (const prop of result.properties) {
+      db.insert(gscProperties)
+        .values({
+          id: prop.id,
+          siteUrl: prop.siteUrl,
+          displayName: prop.displayName,
+          permissionLevel: prop.permissionLevel,
+          isMock: prop.isMock,
+          lastSyncedAt: syncedAt,
+        })
+        .onConflictDoUpdate({
+          target: gscProperties.id,
+          set: {
+            siteUrl: prop.siteUrl,
+            displayName: prop.displayName,
+            permissionLevel: prop.permissionLevel,
+            isMock: prop.isMock,
+            lastSyncedAt: syncedAt,
+          },
+        })
+        .run();
+
+      db.delete(gscDailyMetrics)
+        .where(eq(gscDailyMetrics.propertyId, prop.id))
+        .run();
+      if (prop.dailyMetrics.length > 0) {
+        db.insert(gscDailyMetrics)
+          .values(
+            prop.dailyMetrics.map((m) => ({
+              propertyId: prop.id,
+              date: m.date,
+              clicks: m.clicks,
+              impressions: m.impressions,
+              ctr: m.ctr,
+              position: m.position,
+            }))
+          )
+          .run();
+      }
+
+      db.delete(gscTopKeywords)
+        .where(eq(gscTopKeywords.propertyId, prop.id))
+        .run();
+      if (prop.topKeywords.length > 0) {
+        db.insert(gscTopKeywords)
+          .values(
+            prop.topKeywords.map((kw) => ({
+              propertyId: prop.id,
+              periodDays: kw.periodDays,
+              query: kw.query,
+              clicks: kw.clicks,
+              impressions: kw.impressions,
+              ctr: kw.ctr,
+              position: kw.position,
+            }))
+          )
+          .run();
+      }
+
+      db.delete(gscTopPages)
+        .where(eq(gscTopPages.propertyId, prop.id))
+        .run();
+      if (prop.topPages.length > 0) {
+        db.insert(gscTopPages)
+          .values(
+            prop.topPages.map((pg) => ({
+              propertyId: prop.id,
+              periodDays: pg.periodDays,
+              page: pg.page,
+              clicks: pg.clicks,
+              impressions: pg.impressions,
+              ctr: pg.ctr,
+              position: pg.position,
+            }))
+          )
+          .run();
+      }
+    }
+  });
+
+  tx();
+  return result.properties.length;
+}
+
+function persistCoolifyResult(
+  result: CoolifyFetchResult,
+  syncedAt: string
+): number {
+  const sqlite = getSqlite();
+  const db = getDb();
+
+  const tx = sqlite.transaction(() => {
+    const names = result.instances.map((i) => i.name);
+
+    if (names.length === 0) {
+      db.delete(coolifyInstances).run();
+      return;
+    }
+
+    db.delete(coolifyInstances)
+      .where(notInArray(coolifyInstances.name, names))
+      .run();
+
+    for (const inst of result.instances) {
+      db.insert(coolifyInstances)
+        .values({
+          name: inst.name,
+          role: inst.role,
+          baseUrl: inst.baseUrl,
+          reachable: inst.reachable,
+          errorMessage: inst.errorMessage,
+          resourceCount: inst.resourceCount,
+          isMock: inst.isMock,
+          syncedAt,
+        })
+        .onConflictDoUpdate({
+          target: coolifyInstances.name,
+          set: {
+            role: inst.role,
+            baseUrl: inst.baseUrl,
+            reachable: inst.reachable,
+            errorMessage: inst.errorMessage,
+            resourceCount: inst.reachable ? inst.resourceCount : undefined,
+            isMock: inst.isMock,
+            syncedAt,
+          },
+        })
+        .run();
+
+      // Only wipe/replace resources for reachable instances so outages still preserve last-known state
+      if (inst.reachable) {
+        db.delete(coolifyResources)
+          .where(eq(coolifyResources.instanceName, inst.name))
+          .run();
+      }
+    }
+
+    if (result.resources.length > 0) {
+      db.insert(coolifyResources)
+        .values(
+          result.resources.map((r) => ({
+            id: r.id,
+            instanceName: r.instanceName,
+            instanceUrl: r.instanceUrl,
+            resourceUuid: r.resourceUuid,
+            resourceType: r.resourceType,
+            name: r.name,
+            fqdn: r.fqdn,
+            status: r.status,
+            rawStatus: r.rawStatus,
+            lastDeployedAt: r.lastDeployedAt,
+            repository: r.repository,
+            isMock: r.isMock,
+            syncedAt,
+          }))
+        )
+        .run();
+    }
+  });
+
+  tx();
+  return result.resources.length;
+}
+
+function persistUptimeResult(
+  result: UptimeFetchResult,
+  syncedAt: string
+): number {
+  const sqlite = getSqlite();
+  const db = getDb();
+
+  const tx = sqlite.transaction(() => {
+    db.delete(uptimeMonitors).run();
+    if (result.monitors.length > 0) {
+      db.insert(uptimeMonitors)
+        .values(
+          result.monitors.map((m) => ({
+            id: m.id,
+            friendlyName: m.friendlyName,
+            url: m.url,
+            status: m.status,
+            statusLabel: m.statusLabel,
+            uptime24h: m.uptime24h,
+            uptime7d: m.uptime7d,
+            uptime30d: m.uptime30d,
+            avgResponseTimeMs: m.avgResponseTimeMs,
+            responseTimesJson: JSON.stringify(m.responseTimes),
+            isMock: m.isMock,
+            syncedAt,
+          }))
+        )
+        .run();
+    }
+  });
+
+  tx();
+  return result.monitors.length;
+}
+
+function recordSyncLog(
+  source: string,
+  trigger: SyncTrigger,
+  status: 'success' | 'partial' | 'error',
+  message: string,
+  durationMs: number,
+  startedAt: string,
+  finishedAt: string
+): void {
+  const db = getDb();
+  db.insert(syncLogs)
+    .values({
+      source,
+      trigger,
+      status,
+      message,
+      durationMs,
+      startedAt,
+      finishedAt,
+    })
+    .run();
+
+  // Retain latest 50 log entries (SQLite requires LIMIT whenever OFFSET is used)
+  const keepRows = db
+    .select({ id: syncLogs.id })
+    .from(syncLogs)
+    .orderBy(desc(syncLogs.id))
+    .limit(50)
+    .all();
+
+  if (keepRows.length === 50) {
+    db.delete(syncLogs)
+      .where(
+        notInArray(
+          syncLogs.id,
+          keepRows.map((r) => r.id)
+        )
+      )
+      .run();
+  }
+}
+
+async function executeSync(
+  trigger: SyncTrigger,
+  sources: SyncSource[]
+): Promise<FullSyncResult> {
+  const startedMs = Date.now();
+  const startedAt = new Date(startedMs).toISOString();
+
+  const tasks = sources.map(async (source): Promise<SourceSyncOutcome> => {
+    try {
+      if (source === 'gsc') {
+        const res = await fetchGscData();
+        const count = persistGscResult(res, new Date().toISOString());
+        return {
+          source,
+          ok: true,
+          isMock: res.isMock,
+          count,
+          warnings: res.warnings,
+        };
+      }
+      if (source === 'coolify') {
+        const res = await fetchCoolifyData();
+        const count = persistCoolifyResult(res, new Date().toISOString());
+        const unreachable = res.instances.filter((i) => !i.reachable);
+        const allFailed =
+          !res.isMock &&
+          res.instances.length > 0 &&
+          unreachable.length === res.instances.length;
+        return {
+          source,
+          ok: !allFailed,
+          isMock: res.isMock,
+          count,
+          warnings: res.warnings,
+          error: allFailed
+            ? unreachable.map((u) => `${u.name}: ${u.errorMessage}`).join('; ')
+            : undefined,
+        };
+      }
+      const res = await fetchUptimeRobotData();
+      const count = persistUptimeResult(res, new Date().toISOString());
+      return {
+        source,
+        ok: true,
+        isMock: res.isMock,
+        count,
+        warnings: res.warnings,
+      };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      console.error(`[sync:${source}] Failed:`, errorMsg);
+      return {
+        source,
+        ok: false,
+        isMock: false,
+        count: 0,
+        warnings: [],
+        error: errorMsg,
+      };
+    }
+  });
+
+  const outcomes = await Promise.all(tasks);
+  const finishedMs = Date.now();
+  const finishedAt = new Date(finishedMs).toISOString();
+  const durationMs = finishedMs - startedMs;
+
+  const failedOutcomes = outcomes.filter((o) => !o.ok);
+  const nonMockWarnings = outcomes.flatMap((o) =>
+    o.isMock ? [] : o.warnings
+  );
+
+  let status: 'success' | 'partial' | 'error' = 'success';
+  if (failedOutcomes.length === outcomes.length) {
+    status = 'error';
+  } else if (failedOutcomes.length > 0 || nonMockWarnings.length > 0) {
+    status = 'partial';
+  }
+
+  const summaryParts = outcomes.map((o) => {
+    if (!o.ok) return `${o.source}: ERROR (${o.error ?? 'failed'})`;
+    return `${o.source}: ${o.count}${o.isMock ? ' [mock]' : ''}`;
+  });
+  const message = summaryParts.join(' | ');
+
+  recordSyncLog(
+    sources.length === 3 ? 'all' : sources.join(','),
+    trigger,
+    status,
+    message,
+    durationMs,
+    startedAt,
+    finishedAt
+  );
+
+  if (failedOutcomes.length > 0 || nonMockWarnings.length > 0) {
+    const alertLines = [
+      `Sync (${trigger}) finished with status: ${status.toUpperCase()}`,
+      ...failedOutcomes.map((f) => `- ${f.source}: ${f.error}`),
+      ...nonMockWarnings.map((w) => `- warning: ${w}`),
+    ];
+    await sendNtfyAlert({
+      title: `Pulse Sync ${status.toUpperCase()}`,
+      message: alertLines.join('\n'),
+      priority: status === 'error' ? 'high' : 'default',
+      tags: status === 'error' ? ['rotating_light', 'x'] : ['warning'],
+    });
+  }
+
+  return {
+    status,
+    trigger,
+    durationMs,
+    startedAt,
+    finishedAt,
+    outcomes,
+  };
+}
+
+export async function runFullSync(options?: {
+  trigger?: SyncTrigger;
+  sources?: SyncSource[];
+}): Promise<FullSyncResult> {
+  const trigger = options?.trigger ?? 'manual';
+  const sources: SyncSource[] =
+    options?.sources && options.sources.length > 0
+      ? options.sources
+      : ['gsc', 'coolify', 'uptimerobot'];
+
+  if (globalForSync.activeSync) {
+    const result = await globalForSync.activeSync;
+    return { ...result, alreadyRunning: true };
+  }
+
+  const promise = executeSync(trigger, sources).finally(() => {
+    globalForSync.activeSync = null;
+  });
+
+  globalForSync.activeSync = promise;
+  return promise;
+}
