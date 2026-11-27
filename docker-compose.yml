@@ -1,0 +1,38 @@
+services:
+  pulse:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pulse-ops-dashboard
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env.local
+        required: false
+      - path: .env
+        required: false
+    environment:
+      NODE_NAME: ${NODE_NAME:-local-docker}
+      DATABASE_PATH: /app/data/dashboard.db
+      TZ: ${TZ:-Europe/Berlin}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-change-me-local-dev}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SYNC_CRON_SCHEDULE: ${SYNC_CRON_SCHEDULE:-0 6 * * *}
+      GSC_SERVICE_ACCOUNT_BASE64: ${GSC_SERVICE_ACCOUNT_BASE64:-}
+      COOLIFY_INSTANCES_JSON: ${COOLIFY_INSTANCES_JSON:-}
+      UPTIMEROBOT_API_KEY: ${UPTIMEROBOT_API_KEY:-}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+    volumes:
+      - pulse_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  pulse_data:
