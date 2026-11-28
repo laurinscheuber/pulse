@@ -1,28 +1,33 @@
 # syntax=docker/dockerfile:1
 
 # -----------------------------------------------------------------------------
-# Stage 1: Install dependencies & compile native better-sqlite3 addon
+# Stage 1: Build Next.js standalone bundle natively on BUILDPLATFORM
+# (Runs once on host arch instead of slow/flaky QEMU emulation for arm64)
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS deps
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 RUN apk add --no-cache libc6-compat python3 make g++
-WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm ci
-
-# -----------------------------------------------------------------------------
-# Stage 2: Build standalone Next.js production bundle
-# -----------------------------------------------------------------------------
-FROM node:22-alpine AS builder
 WORKDIR /app
 
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_OPTIONS="--max-old-space-size=1536"
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+COPY package.json package-lock.json* ./
+RUN npm ci
 
+COPY . .
 RUN npm run build
+
+# -----------------------------------------------------------------------------
+# Stage 2: Fetch/build target-arch better-sqlite3 native addon (amd64 & arm64)
+# -----------------------------------------------------------------------------
+FROM node:22-alpine AS native-deps
+RUN apk add --no-cache libc6-compat python3 make g++
+WORKDIR /native
+
+COPY --from=builder /app/node_modules/better-sqlite3/package.json /tmp/bs3-pkg.json
+RUN BS3_VER=$(node -p "require('/tmp/bs3-pkg.json').version") \
+  && npm init -y >/dev/null 2>&1 \
+  && npm install --omit=dev "better-sqlite3@${BS3_VER}"
 
 # -----------------------------------------------------------------------------
 # Stage 3: Minimal production runtime (supports amd64 VPS & arm64 Mac mini)
@@ -49,8 +54,9 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Ensure compiled native better-sqlite3 binary is always present in standalone output
-COPY --from=deps --chown=nextjs:nodejs /app/node_modules/better-sqlite3 ./node_modules/better-sqlite3
+# Copy target-architecture better-sqlite3 binary & its tiny JS dependencies
+COPY --from=native-deps --chown=nextjs:nodejs /native/node_modules ./node_modules_bs3
+RUN cp -a ./node_modules_bs3/. ./node_modules/ && rm -rf ./node_modules_bs3
 
 VOLUME ["/app/data"]
 
