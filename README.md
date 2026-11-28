@@ -117,11 +117,14 @@ Setze `NTFY_URL=https://ntfy.sh/dein-geheimes-topic` (und optional `NTFY_TOKEN` 
 
 ## 4. Dual-Deployment auf Coolify (VPS + Mac mini)
 
-Deploye dieses Repository als **Dockerfile**-Applikation auf beiden Coolify-Instanzen:
+### Empfohlen: Prebuilt Multi-Arch Docker Image via GHCR (0% Build-Last auf dem VPS)
+
+Bei jedem Push auf `main` baut die GitHub Action [docker-publish.yml](.github/workflows/docker-publish.yml) automatisch ein fertiges Multi-Arch-Image (`linux/amd64` für Cloud-VPS **und** `linux/arm64` für Mac mini) unter `ghcr.io/<owner>/pulse:latest`.
 
 1. **Neues Projekt / Ressource in Coolify anlegen:**
-   - Source: Dein privates GitHub-Repository (`Build Pack: Dockerfile`).
+   - Source: **Docker Image** → `ghcr.io/<owner>/pulse` · Tag: `latest` *(alternativ `Build Pack: Dockerfile` direkt aus dem GitHub-Repo)*
    - Port: `3000`.
+   - *(Hinweis bei privatem GitHub-Repo: Entweder in GitHub unter **Packages → pulse → Package settings → Change visibility** das Container-Image auf **Public** stellen — im Image sind keinerlei Secrets enthalten — oder auf dem Server einmalig `docker login ghcr.io` mit einem `read:packages`-PAT ausführen.)*
 2. **Persistentes Volume konfigurieren (WICHTIG!):**
    - Unter **Storages → Persistent Storage** einen neuen Volume-Mount anlegen:
      - **Destination Path:** `/app/data`

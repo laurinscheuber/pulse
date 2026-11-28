@@ -17,6 +17,7 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NODE_OPTIONS="--max-old-space-size=1536"
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
