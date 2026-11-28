@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { auth as gscAuth, searchconsole as createSearchConsole } from '@googleapis/searchconsole';
 import crypto from 'node:crypto';
 
 export interface GscDailyMetricInput {
@@ -377,12 +377,12 @@ export async function fetchGscData(): Promise<GscFetchResult> {
   }
 
   const credentials = decodeServiceAccount(encodedKey);
-  const auth = new google.auth.GoogleAuth({
+  const auth = new gscAuth.GoogleAuth({
     credentials,
     scopes: ['https://www.googleapis.com/auth/webmasters.readonly'],
   });
 
-  const searchconsole = google.searchconsole({ version: 'v1', auth });
+  const searchconsole = createSearchConsole({ version: 'v1', auth });
 
   const sitesRes = await searchconsole.sites.list();
   const entries = (sitesRes.data.siteEntry ?? []).filter(
