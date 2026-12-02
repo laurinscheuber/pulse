@@ -50,9 +50,10 @@ RUN addgroup --system --gid 1001 nodejs \
   && mkdir -p /app/data \
   && chown -R nextjs:nodejs /app/data
 
-# Copy Next.js standalone server and static assets
+# Copy Next.js standalone server, static assets, and public PWA icons/favicon
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
 # Copy target-architecture better-sqlite3 binary & its tiny JS dependencies
 COPY --from=native-deps --chown=nextjs:nodejs /native/node_modules ./node_modules_bs3

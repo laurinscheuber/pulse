@@ -1,6 +1,7 @@
-import { Activity, Server } from 'lucide-react';
+import { Server } from 'lucide-react';
 import { getConfiguredPassword, sanitizeRedirectPath } from '@/lib/auth';
 import { LoginForm } from '@/components/login-form';
+import { PulseLogo } from '@/components/pulse-logo';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,9 +20,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-sky-400">
-              <Activity className="h-5 w-5" aria-hidden="true" />
-            </div>
+            <PulseLogo className="h-9 w-9 shrink-0" />
             <div>
               <h1 className="text-base font-semibold tracking-tight text-zinc-100">
                 Pulse

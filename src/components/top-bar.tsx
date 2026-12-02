@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Activity,
   LogOut,
   RefreshCw,
   Server,
@@ -12,6 +11,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/format';
+import { PulseLogo } from '@/components/pulse-logo';
+import { InstallAppButton } from '@/components/install-app-button';
 
 interface TopBarProps {
   nodeName: string;
@@ -94,9 +95,7 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
             href="/"
             className="flex items-center gap-2 text-zinc-100 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-500"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900 text-sky-400">
-              <Activity className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <PulseLogo className="h-7 w-7 shrink-0" />
             <span className="text-sm font-semibold tracking-tight">Pulse</span>
           </Link>
 
@@ -175,6 +174,8 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
               Synced {formatRelativeTime(lastSyncAt)}
             </span>
           )}
+
+          <InstallAppButton />
 
           <button
             type="button"

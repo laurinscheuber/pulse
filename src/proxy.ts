@@ -5,6 +5,9 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/login',
   '/api/health',
   '/api/auth/login',
+  '/manifest.webmanifest',
+  '/icon.svg',
+  '/apple-touch-icon.png',
   '/favicon.ico',
   '/robots.txt',
 ]);
@@ -12,10 +15,11 @@ const PUBLIC_EXACT_PATHS = new Set([
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  // Always bypass Next.js static assets
+  // Always bypass Next.js static assets & PWA icon/manifest resources (must be reachable without redirects/credentials)
   if (
     pathname.startsWith('/_next/static') ||
-    pathname.startsWith('/_next/image')
+    pathname.startsWith('/_next/image') ||
+    pathname.startsWith('/icons/')
   ) {
     return NextResponse.next();
   }
@@ -60,5 +64,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots.txt).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|icons/|favicon\\.ico|apple-touch-icon\\.png|icon\\.svg|manifest\\.webmanifest|robots\\.txt).*)',
+  ],
 };
