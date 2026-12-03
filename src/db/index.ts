@@ -87,10 +87,23 @@ CREATE TABLE IF NOT EXISTS uptime_monitors (
   uptime_24h REAL NOT NULL DEFAULT 0,
   uptime_7d REAL NOT NULL DEFAULT 0,
   uptime_30d REAL NOT NULL DEFAULT 0,
+  uptime_90d REAL NOT NULL DEFAULT 0,
+  uptime_365d REAL NOT NULL DEFAULT 0,
+  uptime_all_time REAL NOT NULL DEFAULT 0,
   avg_response_time_ms INTEGER,
   response_times_json TEXT,
   is_mock INTEGER NOT NULL DEFAULT 0,
   synced_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS alert_states (
+  key TEXT PRIMARY KEY NOT NULL,
+  source TEXT NOT NULL,
+  label TEXT NOT NULL,
+  state TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  last_changed_at TEXT NOT NULL,
+  last_notified_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS sync_logs (
@@ -139,6 +152,22 @@ function initializeSqlite(): Database.Database {
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('busy_timeout = 5000');
   sqlite.exec(INIT_SQL);
+
+  // Idempotent additive migrations for existing persistent SQLite databases
+  const uptimeCols = new Set(
+    (sqlite.prepare('PRAGMA table_info(uptime_monitors)').all() as Array<{ name: string }>).map(
+      (c) => c.name
+    )
+  );
+  if (!uptimeCols.has('uptime_90d')) {
+    sqlite.exec('ALTER TABLE uptime_monitors ADD COLUMN uptime_90d REAL NOT NULL DEFAULT 0;');
+  }
+  if (!uptimeCols.has('uptime_365d')) {
+    sqlite.exec('ALTER TABLE uptime_monitors ADD COLUMN uptime_365d REAL NOT NULL DEFAULT 0;');
+  }
+  if (!uptimeCols.has('uptime_all_time')) {
+    sqlite.exec('ALTER TABLE uptime_monitors ADD COLUMN uptime_all_time REAL NOT NULL DEFAULT 0;');
+  }
 
   globalForDb.sqlite = sqlite;
   globalForDb.db = drizzle(sqlite, { schema });

@@ -259,11 +259,11 @@ function generateMockGscData(): GscFetchResult {
     const rand = createSeededRandom(site.seed);
     const dailyMetrics: GscDailyMetricInput[] = [];
 
-    // 90 daily points ending 2 days ago (matching real GSC lag)
-    for (let i = 91; i >= 2; i--) {
+    // 180 daily points ending 2 days ago (enables full 90d vs previous 90d comparisons)
+    for (let i = 181; i >= 2; i--) {
       const dateStr = daysAgo(i);
       const dayOfWeek = new Date(`${dateStr}T00:00:00Z`).getUTCDay();
-      const progress = (91 - i) / 89; // 0 -> 1
+      const progress = (181 - i) / 179; // 0 -> 1
       const weekendFactor = dayOfWeek === 0 || dayOfWeek === 6 ? 0.74 : 1.06;
       const trendFactor = 1 + site.growthSlope * (progress - 0.5);
       const noise = 0.88 + rand() * 0.24;
@@ -399,7 +399,7 @@ export async function fetchGscData(): Promise<GscFetchResult> {
   }
 
   const endDate = daysAgo(1);
-  const startDate90 = daysAgo(92);
+  const startDate180 = daysAgo(182);
   const properties: GscPropertySyncData[] = [];
 
   for (const entry of entries) {
@@ -408,10 +408,10 @@ export async function fetchGscData(): Promise<GscFetchResult> {
       const dailyRes = await searchconsole.searchanalytics.query({
         siteUrl,
         requestBody: {
-          startDate: startDate90,
+          startDate: startDate180,
           endDate,
           dimensions: ['date'],
-          rowLimit: 100,
+          rowLimit: 200,
         },
       });
 
@@ -425,7 +425,7 @@ export async function fetchGscData(): Promise<GscFetchResult> {
         }))
         .filter((m) => Boolean(m.date))
         .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-90);
+        .slice(-180);
 
       const topKeywords: GscKeywordInput[] = [];
       const topPages: GscPageInput[] = [];

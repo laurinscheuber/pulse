@@ -12,6 +12,9 @@ export interface UptimeMonitorSyncInput {
   uptime24h: number;
   uptime7d: number;
   uptime30d: number;
+  uptime90d: number;
+  uptime365d: number;
+  uptimeAllTime: number;
   avgResponseTimeMs: number | null;
   responseTimes: ResponseTimePoint[];
   isMock: boolean;
@@ -30,6 +33,7 @@ interface RawUptimeRobotMonitor {
   status?: number;
   custom_uptime_ratio?: string;
   custom_uptime_ratios?: string;
+  all_time_uptime_ratio?: string | number;
   average_response_time?: string | number;
   response_times?: Array<{ datetime: number; value: number }>;
 }
@@ -56,13 +60,20 @@ function mapStatusCode(code: number): UptimeMonitorSyncInput['statusLabel'] {
   }
 }
 
-function parseRatios(raw?: string): [number, number, number] {
-  if (!raw) return [0, 0, 0];
-  const parts = raw.split('-').map((v) => Number.parseFloat(v));
+function roundRatio(raw: unknown): number {
+  const n = Number.parseFloat(String(raw ?? ''));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function parseRatios(raw?: string): [number, number, number, number, number] {
+  if (!raw) return [0, 0, 0, 0, 0];
+  const parts = raw.split('-');
   return [
-    Number.isFinite(parts[0]) ? Math.round(parts[0] * 100) / 100 : 0,
-    Number.isFinite(parts[1]) ? Math.round(parts[1] * 100) / 100 : 0,
-    Number.isFinite(parts[2]) ? Math.round(parts[2] * 100) / 100 : 0,
+    roundRatio(parts[0]),
+    roundRatio(parts[1]),
+    roundRatio(parts[2]),
+    roundRatio(parts[3]),
+    roundRatio(parts[4]),
   ];
 }
 
@@ -91,6 +102,9 @@ function generateMockUptimeData(): UptimeFetchResult {
       uptime24h: 100,
       uptime7d: 99.99,
       uptime30d: 99.97,
+      uptime90d: 99.96,
+      uptime365d: 99.94,
+      uptimeAllTime: 99.95,
       avgResponseTimeMs: 64,
       responseTimes: buildMockSeries(64, 18),
       isMock: true,
@@ -104,6 +118,9 @@ function generateMockUptimeData(): UptimeFetchResult {
       uptime24h: 100,
       uptime7d: 99.95,
       uptime30d: 99.92,
+      uptime90d: 99.89,
+      uptime365d: 99.91,
+      uptimeAllTime: 99.92,
       avgResponseTimeMs: 118,
       responseTimes: buildMockSeries(118, 32),
       isMock: true,
@@ -117,6 +134,9 @@ function generateMockUptimeData(): UptimeFetchResult {
       uptime24h: 100,
       uptime7d: 100,
       uptime30d: 99.98,
+      uptime90d: 99.97,
+      uptime365d: 99.99,
+      uptimeAllTime: 99.99,
       avgResponseTimeMs: 49,
       responseTimes: buildMockSeries(49, 12),
       isMock: true,
@@ -130,6 +150,9 @@ function generateMockUptimeData(): UptimeFetchResult {
       uptime24h: 99.85,
       uptime7d: 99.82,
       uptime30d: 99.74,
+      uptime90d: 99.79,
+      uptime365d: 99.83,
+      uptimeAllTime: 99.84,
       avgResponseTimeMs: 182,
       responseTimes: buildMockSeries(182, 48),
       isMock: true,
@@ -143,6 +166,9 @@ function generateMockUptimeData(): UptimeFetchResult {
       uptime24h: 97.4,
       uptime7d: 99.12,
       uptime30d: 99.45,
+      uptime90d: 99.61,
+      uptime365d: 99.72,
+      uptimeAllTime: 99.74,
       avgResponseTimeMs: 412,
       responseTimes: buildMockSeries(412, 95),
       isMock: true,
@@ -156,6 +182,9 @@ function generateMockUptimeData(): UptimeFetchResult {
       uptime24h: 100,
       uptime7d: 99.96,
       uptime30d: 99.89,
+      uptime90d: 99.88,
+      uptime365d: 99.9,
+      uptimeAllTime: 99.91,
       avgResponseTimeMs: 92,
       responseTimes: buildMockSeries(92, 24),
       isMock: true,
@@ -184,7 +213,8 @@ export async function fetchUptimeRobotData(): Promise<UptimeFetchResult> {
     const params = new URLSearchParams({
       api_key: apiKey,
       format: 'json',
-      custom_uptime_ratios: '1-7-30',
+      custom_uptime_ratios: '1-7-30-90-365',
+      all_time_uptime_ratio: '1',
       response_times: '1',
       response_times_limit: '24',
       limit: String(limit),
@@ -216,9 +246,11 @@ export async function fetchUptimeRobotData(): Promise<UptimeFetchResult> {
     const batch = payload.monitors ?? [];
     for (const m of batch) {
       const code = typeof m.status === 'number' ? m.status : -1;
-      const [uptime24h, uptime7d, uptime30d] = parseRatios(
+      const [uptime24h, uptime7d, uptime30d, uptime90d, uptime365d] = parseRatios(
         m.custom_uptime_ratio ?? m.custom_uptime_ratios
       );
+      const uptimeAllTime = roundRatio(m.all_time_uptime_ratio);
+
       const responseTimes = (m.response_times ?? [])
         .filter(
           (pt) => typeof pt.datetime === 'number' && typeof pt.value === 'number'
@@ -245,6 +277,9 @@ export async function fetchUptimeRobotData(): Promise<UptimeFetchResult> {
         uptime24h,
         uptime7d,
         uptime30d,
+        uptime90d,
+        uptime365d,
+        uptimeAllTime,
         avgResponseTimeMs: avgMs,
         responseTimes,
         isMock: false,

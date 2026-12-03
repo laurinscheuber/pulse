@@ -133,10 +133,27 @@ export const uptimeMonitors = sqliteTable('uptime_monitors', {
   uptime24h: real('uptime_24h').notNull().default(0),
   uptime7d: real('uptime_7d').notNull().default(0),
   uptime30d: real('uptime_30d').notNull().default(0),
+  uptime90d: real('uptime_90d').notNull().default(0),
+  uptime365d: real('uptime_365d').notNull().default(0),
+  uptimeAllTime: real('uptime_all_time').notNull().default(0),
   avgResponseTimeMs: integer('avg_response_time_ms'),
   responseTimesJson: text('response_times_json'), // JSON array of { datetime: number, value: number }
   isMock: integer('is_mock', { mode: 'boolean' }).notNull().default(false),
   syncedAt: text('synced_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Incident Alert State Tracking (Deduplicated transition alerts)
+// ---------------------------------------------------------------------------
+
+export const alertStates = sqliteTable('alert_states', {
+  key: text('key').primaryKey(), // e.g. 'uptime:12345', 'coolify:instance:Cloud VPS', 'coolify:resource:...'
+  source: text('source').notNull(), // 'uptime' | 'coolify'
+  label: text('label').notNull(),
+  state: text('state').notNull(), // 'ok' | 'alert'
+  detail: text('detail').notNull(),
+  lastChangedAt: text('last_changed_at').notNull(),
+  lastNotifiedAt: text('last_notified_at'),
 });
 
 // ---------------------------------------------------------------------------

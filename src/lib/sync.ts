@@ -1,6 +1,7 @@
 import { desc, eq, notInArray } from 'drizzle-orm';
 import { getDb, getSqlite } from '@/db';
 import {
+  alertStates,
   coolifyInstances,
   coolifyResources,
   gscDailyMetrics,
@@ -19,7 +20,7 @@ import {
 } from '@/lib/clients/uptimerobot';
 
 export type SyncSource = 'gsc' | 'coolify' | 'uptimerobot';
-export type SyncTrigger = 'cron' | 'manual' | 'startup';
+export type SyncTrigger = 'cron' | 'health_cron' | 'manual' | 'startup';
 
 export interface SourceSyncOutcome {
   source: SyncSource;
@@ -195,7 +196,6 @@ function persistCoolifyResult(
         })
         .run();
 
-      // Only wipe/replace resources for reachable instances so outages still preserve last-known state
       if (inst.reachable) {
         db.delete(coolifyResources)
           .where(eq(coolifyResources.instanceName, inst.name))
@@ -251,6 +251,9 @@ function persistUptimeResult(
             uptime24h: m.uptime24h,
             uptime7d: m.uptime7d,
             uptime30d: m.uptime30d,
+            uptime90d: m.uptime90d,
+            uptime365d: m.uptime365d,
+            uptimeAllTime: m.uptimeAllTime,
             avgResponseTimeMs: m.avgResponseTimeMs,
             responseTimesJson: JSON.stringify(m.responseTimes),
             isMock: m.isMock,
@@ -263,6 +266,152 @@ function persistUptimeResult(
 
   tx();
   return result.monitors.length;
+}
+
+interface ObservedCheck {
+  key: string;
+  source: 'uptime' | 'coolify';
+  label: string;
+  state: 'ok' | 'alert';
+  detail: string;
+}
+
+/**
+ * Compares live Coolify & UptimeRobot states against previously stored `alert_states`.
+ * Fires a single push notification on state transitions (ok -> alert or alert -> ok),
+ * avoiding alert fatigue and skipping baseline creation on first sync.
+ */
+async function evaluateIncidentTransitions(
+  checkedSources: SyncSource[]
+): Promise<void> {
+  const checkUptime = checkedSources.includes('uptimerobot');
+  const checkCoolify = checkedSources.includes('coolify');
+  if (!checkUptime && !checkCoolify) return;
+
+  const db = getDb();
+  const observed: ObservedCheck[] = [];
+
+  if (checkUptime) {
+    const monitors = db.select().from(uptimeMonitors).all();
+    for (const m of monitors) {
+      if (m.isMock || m.statusLabel === 'paused') continue;
+      const isAlert = m.statusLabel === 'down' || m.statusLabel === 'seems_down';
+      observed.push({
+        key: `uptime:${m.id}`,
+        source: 'uptime',
+        label: m.friendlyName,
+        state: isAlert ? 'alert' : 'ok',
+        detail: isAlert
+          ? `${m.friendlyName} (${m.url}) is ${m.statusLabel.replace('_', ' ').toUpperCase()}`
+          : `${m.friendlyName} (${m.url}) recovered (UP)`,
+      });
+    }
+  }
+
+  if (checkCoolify) {
+    const instances = db.select().from(coolifyInstances).all();
+    for (const inst of instances) {
+      if (inst.isMock) continue;
+      observed.push({
+        key: `coolify:instance:${inst.name}`,
+        source: 'coolify',
+        label: `Coolify ${inst.name}`,
+        state: inst.reachable ? 'ok' : 'alert',
+        detail: inst.reachable
+          ? `Coolify server "${inst.name}" is reachable again`
+          : `Coolify server "${inst.name}" unreachable: ${inst.errorMessage ?? 'connection error'}`,
+      });
+    }
+
+    const resources = db.select().from(coolifyResources).all();
+    for (const res of resources) {
+      if (res.isMock) continue;
+      const isAlert =
+        res.status === 'degraded' ||
+        res.status === 'restarting' ||
+        res.status === 'stopped';
+      observed.push({
+        key: `coolify:resource:${res.id}`,
+        source: 'coolify',
+        label: `${res.name} (${res.instanceName})`,
+        state: isAlert ? 'alert' : 'ok',
+        detail: isAlert
+          ? `${res.name} on ${res.instanceName} changed to ${res.status.toUpperCase()} (${res.rawStatus})`
+          : `${res.name} on ${res.instanceName} is RUNNING again`,
+      });
+    }
+  }
+
+  if (observed.length === 0) return;
+
+  const existing = db.select().from(alertStates).all();
+  const existingMap = new Map(existing.map((row) => [row.key, row]));
+  const isInitialSeed = existing.length === 0;
+  const now = new Date().toISOString();
+
+  const newAlerts: ObservedCheck[] = [];
+  const recoveries: ObservedCheck[] = [];
+
+  for (const item of observed) {
+    const prev = existingMap.get(item.key);
+    const transitioned = Boolean(prev && prev.state !== item.state);
+
+    if (!isInitialSeed && transitioned) {
+      if (item.state === 'alert') {
+        newAlerts.push(item);
+      } else {
+        recoveries.push(item);
+      }
+    }
+
+    db.insert(alertStates)
+      .values({
+        key: item.key,
+        source: item.source,
+        label: item.label,
+        state: item.state,
+        detail: item.detail,
+        lastChangedAt: transitioned || !prev ? now : prev.lastChangedAt,
+        lastNotifiedAt: !isInitialSeed && transitioned ? now : (prev?.lastNotifiedAt ?? null),
+      })
+      .onConflictDoUpdate({
+        target: alertStates.key,
+        set: {
+          label: item.label,
+          state: item.state,
+          detail: item.detail,
+          lastChangedAt: transitioned || !prev ? now : prev.lastChangedAt,
+          lastNotifiedAt: !isInitialSeed && transitioned ? now : (prev?.lastNotifiedAt ?? null),
+        },
+      })
+      .run();
+  }
+
+  if (newAlerts.length > 0) {
+    await sendNtfyAlert({
+      title:
+        newAlerts.length === 1
+          ? `Incident: ${newAlerts[0].label}`
+          : `${newAlerts.length} Incidents Detected`,
+      message: newAlerts.map((a) => `• ${a.detail}`).join('\n'),
+      priority: newAlerts.some((a) => a.source === 'uptime') ? 'urgent' : 'high',
+      tags: ['rotating_light', 'warning'],
+      severity: 'critical',
+    });
+  }
+
+  if (recoveries.length > 0) {
+    await sendNtfyAlert({
+      title:
+        recoveries.length === 1
+          ? `Recovered: ${recoveries[0].label}`
+          : `${recoveries.length} Services Recovered`,
+      message: recoveries.map((r) => `• ${r.detail}`).join('\n'),
+      priority: 'default',
+      tags: ['white_check_mark'],
+      severity: 'resolved',
+    });
+  }
 }
 
 function recordSyncLog(
@@ -287,7 +436,6 @@ function recordSyncLog(
     })
     .run();
 
-  // Retain latest 50 log entries (SQLite requires LIMIT whenever OFFSET is used)
   const keepRows = db
     .select({ id: syncLogs.id })
     .from(syncLogs)
@@ -402,17 +550,24 @@ async function executeSync(
     finishedAt
   );
 
-  if (failedOutcomes.length > 0 || nonMockWarnings.length > 0) {
+  // Evaluate state transitions for live Coolify & UptimeRobot incidents
+  try {
+    await evaluateIncidentTransitions(sources);
+  } catch (err) {
+    console.error('[alerts] Incident transition evaluation failed:', err);
+  }
+
+  if (failedOutcomes.length > 0) {
     const alertLines = [
       `Sync (${trigger}) finished with status: ${status.toUpperCase()}`,
-      ...failedOutcomes.map((f) => `- ${f.source}: ${f.error}`),
-      ...nonMockWarnings.map((w) => `- warning: ${w}`),
+      ...failedOutcomes.map((f) => `• ${f.source}: ${f.error}`),
     ];
     await sendNtfyAlert({
       title: `Pulse Sync ${status.toUpperCase()}`,
       message: alertLines.join('\n'),
       priority: status === 'error' ? 'high' : 'default',
       tags: status === 'error' ? ['rotating_light', 'x'] : ['warning'],
+      severity: status === 'error' ? 'critical' : 'warning',
     });
   }
 

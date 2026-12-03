@@ -14,37 +14,63 @@ export function initCronJobs(): void {
     return;
   }
 
-  const configuredExpr = process.env.SYNC_CRON_SCHEDULE?.trim() || '0 6 * * *';
-  const expression = cron.validate(configuredExpr) ? configuredExpr : '0 6 * * *';
   const timezone = process.env.TZ?.trim() || 'Europe/Berlin';
+  const nodeName = process.env.NODE_NAME ?? 'local-dev';
 
-  if (expression !== configuredExpr) {
+  // 1. Daily full sync (GSC + Coolify + UptimeRobot) at 06:00
+  const configuredDaily = process.env.SYNC_CRON_SCHEDULE?.trim() || '0 6 * * *';
+  const dailyExpr = cron.validate(configuredDaily) ? configuredDaily : '0 6 * * *';
+  if (dailyExpr !== configuredDaily) {
     console.warn(
-      `[cron] Invalid SYNC_CRON_SCHEDULE "${configuredExpr}", falling back to "${expression}".`
+      `[cron] Invalid SYNC_CRON_SCHEDULE "${configuredDaily}", falling back to "${dailyExpr}".`
     );
   }
 
   cron.schedule(
-    expression,
+    dailyExpr,
     async () => {
-      console.log(
-        `[cron] Starting scheduled sync (${expression}, tz=${timezone}) on node=${process.env.NODE_NAME ?? 'local-dev'}`
-      );
+      console.log(`[cron] Starting daily full sync (${dailyExpr}) on node=${nodeName}`);
       try {
         const result = await runFullSync({ trigger: 'cron' });
-        console.log(
-          `[cron] Sync finished (${result.status}) in ${result.durationMs}ms`
-        );
+        console.log(`[cron] Daily sync finished (${result.status}) in ${result.durationMs}ms`);
       } catch (err) {
-        console.error('[cron] Unhandled sync error:', err);
+        console.error('[cron] Unhandled daily sync error:', err);
       }
     },
     { timezone }
   );
 
+  // 2. Lightweight 15-minute health check (Coolify + UptimeRobot) for timely incident alerts
+  const configuredHealth = process.env.HEALTH_CRON_SCHEDULE?.trim() || '*/15 * * * *';
+  if (configuredHealth.toLowerCase() !== 'off' && configuredHealth.toLowerCase() !== 'disabled') {
+    const healthExpr = cron.validate(configuredHealth) ? configuredHealth : '*/15 * * * *';
+    cron.schedule(
+      healthExpr,
+      async () => {
+        try {
+          const result = await runFullSync({
+            trigger: 'health_cron',
+            sources: ['coolify', 'uptimerobot'],
+          });
+          if (result.status !== 'success') {
+            console.warn(
+              `[cron] Health check (${result.status}) in ${result.durationMs}ms on node=${nodeName}`
+            );
+          }
+        } catch (err) {
+          console.error('[cron] Unhandled health check error:', err);
+        }
+      },
+      { timezone }
+    );
+    console.log(
+      `[cron] Scheduled 15m health check (${healthExpr}, tz=${timezone}) on node=${nodeName}`
+    );
+  }
+
   globalForCron.cronInitialized = true;
   console.log(
-    `[cron] Scheduled daily sync (${expression}, tz=${timezone}) on node=${process.env.NODE_NAME ?? 'local-dev'}`
+    `[cron] Scheduled daily sync (${dailyExpr}, tz=${timezone}) on node=${nodeName}`
   );
 
   // Trigger one-time initial seed sync if DB is completely empty on cold boot

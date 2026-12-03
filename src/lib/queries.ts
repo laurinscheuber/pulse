@@ -16,9 +16,15 @@ import {
   type GscTopPageRow,
   type SyncLogRow,
 } from '@/db/schema';
+import {
+  getAlertChannelsConfig,
+  type AlertChannelConfig,
+} from '@/lib/clients/ntfy';
 import type { ResponseTimePoint } from '@/lib/clients/uptimerobot';
 import { formatDeltaPercent } from '@/lib/format';
 import { runFullSync } from '@/lib/sync';
+
+export type SeoPeriodDays = 7 | 28 | 90;
 
 export interface GscWindowSummary {
   clicks: number;
@@ -31,6 +37,12 @@ export interface GscWindowSummary {
   positionDelta: number | null; // negative = improved rank (moved closer to #1)
 }
 
+export interface GscSparklinePoint {
+  date: string;
+  clicks: number;
+  impressions: number;
+}
+
 export interface GscPropertyOverview {
   id: string;
   siteUrl: string;
@@ -38,8 +50,8 @@ export interface GscPropertyOverview {
   permissionLevel: string;
   isMock: boolean;
   lastSyncedAt: string;
-  summary28d: GscWindowSummary;
-  sparkline: Array<{ date: string; clicks: number; impressions: number }>;
+  summaries: Record<SeoPeriodDays, GscWindowSummary>;
+  sparklines: Record<SeoPeriodDays, GscSparklinePoint[]>;
 }
 
 export interface CoolifyInstanceGroup {
@@ -59,23 +71,37 @@ export interface UptimeMonitorView {
   uptime24h: number;
   uptime7d: number;
   uptime30d: number;
+  uptime90d: number;
+  uptime365d: number;
+  uptimeAllTime: number;
   avgResponseTimeMs: number | null;
   responseTimes: ResponseTimePoint[];
   isMock: boolean;
   syncedAt: string;
 }
 
+export interface ActiveIncident {
+  id: string;
+  source: 'uptime' | 'coolify';
+  severity: 'critical' | 'warning';
+  title: string;
+  detail: string;
+  href: string;
+}
+
 export interface DashboardSnapshot {
   nodeName: string;
   generatedAt: string;
+  alertChannels: AlertChannelConfig;
   mockModules: {
     gsc: boolean;
     coolify: boolean;
     uptimerobot: boolean;
   };
+  incidents: ActiveIncident[];
   seo: {
     properties: GscPropertyOverview[];
-    totals28d: GscWindowSummary;
+    totals: Record<SeoPeriodDays, GscWindowSummary>;
   };
   coolify: {
     groups: CoolifyInstanceGroup[];
@@ -89,6 +115,7 @@ export interface DashboardSnapshot {
     upCount: number;
     downCount: number;
     avgUptime30d: number;
+    avgUptime365d: number;
     avgResponseTimeMs: number | null;
   };
   recentLogs: SyncLogRow[];
@@ -97,6 +124,7 @@ export interface DashboardSnapshot {
 
 export interface GscPropertyDetailData {
   nodeName: string;
+  alertChannels: AlertChannelConfig;
   property: {
     id: string;
     siteUrl: string;
@@ -107,9 +135,9 @@ export interface GscPropertyDetailData {
   };
   allProperties: Array<{ id: string; displayName: string }>;
   dailyMetrics: GscDailyMetricRow[];
-  summaries: Record<7 | 28 | 90, GscWindowSummary>;
-  keywordsByPeriod: Record<7 | 28 | 90, GscTopKeywordRow[]>;
-  pagesByPeriod: Record<7 | 28 | 90, GscTopPageRow[]>;
+  summaries: Record<SeoPeriodDays, GscWindowSummary>;
+  keywordsByPeriod: Record<SeoPeriodDays, GscTopKeywordRow[]>;
+  pagesByPeriod: Record<SeoPeriodDays, GscTopPageRow[]>;
 }
 
 function aggregateMetrics(rows: GscDailyMetricRow[]): {
@@ -171,6 +199,21 @@ export function computeWindowSummary(
   };
 }
 
+function statusSeverityRank(status: string): number {
+  switch (status) {
+    case 'degraded':
+      return 0;
+    case 'restarting':
+      return 1;
+    case 'stopped':
+      return 2;
+    case 'unknown':
+      return 3;
+    default:
+      return 4;
+  }
+}
+
 export async function ensureInitialData(): Promise<void> {
   const db = getDb();
   const hasLogs = db.select({ id: syncLogs.id }).from(syncLogs).limit(1).all();
@@ -192,7 +235,6 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     db.select().from(syncLogs).orderBy(desc(syncLogs.id)).limit(10).all(),
   ];
 
-  // Group daily metrics by property
   const dailyByProp = new Map<string, GscDailyMetricRow[]>();
   for (const row of allDaily) {
     const list = dailyByProp.get(row.propertyId) ?? [];
@@ -200,7 +242,6 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     dailyByProp.set(row.propertyId, list);
   }
 
-  // Aggregate combined daily series for portfolio 28d vs prev 28d
   const combinedByDate = new Map<
     string,
     { clicks: number; impressions: number; weightedPos: number; weight: number }
@@ -232,6 +273,16 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
       position: agg.weight > 0 ? agg.weightedPos / agg.weight : 0,
     }));
 
+  const sliceSparkline = (
+    rows: GscDailyMetricRow[],
+    days: SeoPeriodDays
+  ): GscSparklinePoint[] =>
+    rows.slice(-days).map((d) => ({
+      date: d.date,
+      clicks: d.clicks,
+      impressions: d.impressions,
+    }));
+
   const propertyOverviews: GscPropertyOverview[] = props
     .map((prop) => {
       const daily = dailyByProp.get(prop.id) ?? [];
@@ -242,19 +293,27 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
         permissionLevel: prop.permissionLevel,
         isMock: prop.isMock,
         lastSyncedAt: prop.lastSyncedAt,
-        summary28d: computeWindowSummary(daily, 28),
-        sparkline: daily.slice(-28).map((d) => ({
-          date: d.date,
-          clicks: d.clicks,
-          impressions: d.impressions,
-        })),
+        summaries: {
+          7: computeWindowSummary(daily, 7),
+          28: computeWindowSummary(daily, 28),
+          90: computeWindowSummary(daily, 90),
+        },
+        sparklines: {
+          7: sliceSparkline(daily, 7),
+          28: sliceSparkline(daily, 28),
+          90: sliceSparkline(daily, 90),
+        },
       };
     })
-    .sort((a, b) => b.summary28d.clicks - a.summary28d.clicks);
+    .sort((a, b) => b.summaries[28].clicks - a.summaries[28].clicks);
 
-  const totals28d = computeWindowSummary(combinedDailyRows, 28);
+  const totals: Record<SeoPeriodDays, GscWindowSummary> = {
+    7: computeWindowSummary(combinedDailyRows, 7),
+    28: computeWindowSummary(combinedDailyRows, 28),
+    90: computeWindowSummary(combinedDailyRows, 90),
+  };
 
-  // Group Coolify resources by server instance
+  // Group & sort Coolify resources (issues surfaced to the top of each server card)
   const resourcesByInstance = new Map<string, CoolifyResourceRow[]>();
   for (const r of resources) {
     const list = resourcesByInstance.get(r.instanceName) ?? [];
@@ -263,7 +322,12 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
   }
 
   const groups: CoolifyInstanceGroup[] = instances.map((instance) => {
-    const instResources = resourcesByInstance.get(instance.name) ?? [];
+    const instResources = [...(resourcesByInstance.get(instance.name) ?? [])].sort(
+      (a, b) => {
+        const diff = statusSeverityRank(a.status) - statusSeverityRank(b.status);
+        return diff !== 0 ? diff : a.name.localeCompare(b.name);
+      }
+    );
     return {
       instance,
       resources: instResources,
@@ -275,7 +339,6 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     };
   });
 
-  // Parse uptime monitors
   const monitorViews: UptimeMonitorView[] = monitors.map((m) => {
     let responseTimes: ResponseTimePoint[] = [];
     if (m.responseTimesJson) {
@@ -295,12 +358,57 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
       uptime24h: m.uptime24h,
       uptime7d: m.uptime7d,
       uptime30d: m.uptime30d,
+      uptime90d: m.uptime90d,
+      uptime365d: m.uptime365d,
+      uptimeAllTime: m.uptimeAllTime,
       avgResponseTimeMs: m.avgResponseTimeMs,
       responseTimes,
       isMock: m.isMock,
       syncedAt: m.syncedAt,
     };
   });
+
+  // Compute active incidents for the top-of-page incident banner
+  const incidents: ActiveIncident[] = [];
+  for (const m of monitorViews) {
+    if (m.statusLabel === 'down' || m.statusLabel === 'seems_down') {
+      incidents.push({
+        id: `uptime:${m.id}`,
+        source: 'uptime',
+        severity: m.statusLabel === 'down' ? 'critical' : 'warning',
+        title: m.friendlyName,
+        detail:
+          m.statusLabel === 'down'
+            ? `Monitor DOWN (${m.url})`
+            : `Monitor seems down (${m.url})`,
+        href: '#uptime',
+      });
+    }
+  }
+  for (const g of groups) {
+    if (!g.instance.reachable) {
+      incidents.push({
+        id: `coolify:instance:${g.instance.name}`,
+        source: 'coolify',
+        severity: 'critical',
+        title: `Coolify ${g.instance.name}`,
+        detail: g.instance.errorMessage ?? 'Server API unreachable',
+        href: '#servers',
+      });
+    }
+    for (const r of g.resources) {
+      if (r.status === 'degraded' || r.status === 'restarting' || r.status === 'stopped') {
+        incidents.push({
+          id: `coolify:resource:${r.id}`,
+          source: 'coolify',
+          severity: r.status === 'degraded' ? 'critical' : 'warning',
+          title: `${r.name} (${g.instance.name})`,
+          detail: `Status: ${r.rawStatus}`,
+          href: '#servers',
+        });
+      }
+    }
+  }
 
   const upCount = monitorViews.filter((m) => m.statusLabel === 'up').length;
   const downCount = monitorViews.filter(
@@ -310,6 +418,14 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
     monitorViews.length > 0
       ? Math.round(
           (monitorViews.reduce((acc, m) => acc + m.uptime30d, 0) /
+            monitorViews.length) *
+            100
+        ) / 100
+      : 0;
+  const avgUptime365d =
+    monitorViews.length > 0
+      ? Math.round(
+          (monitorViews.reduce((acc, m) => acc + (m.uptime365d || m.uptime30d), 0) /
             monitorViews.length) *
             100
         ) / 100
@@ -327,14 +443,16 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
   return {
     nodeName: process.env.NODE_NAME?.trim() || 'local-dev',
     generatedAt: new Date().toISOString(),
+    alertChannels: getAlertChannelsConfig(),
     mockModules: {
       gsc: propertyOverviews.some((p) => p.isMock),
       coolify: instances.some((i) => i.isMock),
       uptimerobot: monitorViews.some((m) => m.isMock),
     },
+    incidents,
     seo: {
       properties: propertyOverviews,
-      totals28d,
+      totals,
     },
     coolify: {
       groups,
@@ -350,6 +468,7 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
       upCount,
       downCount,
       avgUptime30d,
+      avgUptime365d,
       avgResponseTimeMs,
     },
     recentLogs: logs,
@@ -397,13 +516,13 @@ export async function getGscPropertyDetail(
       .all(),
   ];
 
-  const keywordsByPeriod: Record<7 | 28 | 90, GscTopKeywordRow[]> = {
+  const keywordsByPeriod: Record<SeoPeriodDays, GscTopKeywordRow[]> = {
     7: keywords.filter((k) => k.periodDays === 7),
     28: keywords.filter((k) => k.periodDays === 28),
     90: keywords.filter((k) => k.periodDays === 90),
   };
 
-  const pagesByPeriod: Record<7 | 28 | 90, GscTopPageRow[]> = {
+  const pagesByPeriod: Record<SeoPeriodDays, GscTopPageRow[]> = {
     7: pages.filter((p) => p.periodDays === 7),
     28: pages.filter((p) => p.periodDays === 28),
     90: pages.filter((p) => p.periodDays === 90),
@@ -411,6 +530,7 @@ export async function getGscPropertyDetail(
 
   return {
     nodeName: process.env.NODE_NAME?.trim() || 'local-dev',
+    alertChannels: getAlertChannelsConfig(),
     property,
     allProperties,
     dailyMetrics,
