@@ -106,6 +106,9 @@ export interface ActiveIncident {
   severity: 'critical' | 'warning';
   title: string;
   detail: string;
+  remediation: string;
+  actionUrl?: string;
+  actionLabel?: string;
   href: string;
 }
 
@@ -453,7 +456,7 @@ export async function getDashboardSnapshot(options?: {
     };
   });
 
-  // Compute active incidents for the top-of-page incident banner
+  // Compute active incidents for the top-of-page incident banner (with cause + concrete remediation)
   const incidents: ActiveIncident[] = [];
   for (const m of monitorViews) {
     if (m.statusLabel === 'down' || m.statusLabel === 'seems_down') {
@@ -464,8 +467,12 @@ export async function getDashboardSnapshot(options?: {
         title: m.friendlyName,
         detail:
           m.statusLabel === 'down'
-            ? `Monitor DOWN (${m.url})`
-            : `Monitor seems down (${m.url})`,
+            ? `UptimeRobot reports DOWN for ${m.url}`
+            : `UptimeRobot reports intermittent errors (seems down) for ${m.url}`,
+        remediation:
+          'Check container status & logs in Coolify, verify Traefik/TLS routing, and test the URL directly.',
+        actionUrl: m.url || undefined,
+        actionLabel: 'Open URL',
         href: '#uptime',
       });
     }
@@ -477,8 +484,14 @@ export async function getDashboardSnapshot(options?: {
         source: 'coolify',
         severity: 'critical',
         title: `Coolify ${g.instance.name}`,
-        detail: g.instance.errorMessage ?? 'Server API unreachable',
-        href: '#servers',
+        detail: g.instance.errorMessage ?? 'Coolify API unreachable',
+        remediation:
+          g.instance.role === 'primary'
+            ? 'Verify VPS availability via SSH / Infomaniak Manager and confirm Coolify is running.'
+            : 'Verify Mac mini is awake, OrbStack/Docker is running, and Tailscale is connected.',
+        actionUrl: g.instance.baseUrl,
+        actionLabel: 'Open Coolify',
+        href: '#fleet',
       });
     }
     for (const r of g.resources) {
@@ -488,11 +501,38 @@ export async function getDashboardSnapshot(options?: {
           source: 'coolify',
           severity: r.status === 'degraded' ? 'critical' : 'warning',
           title: `${r.name} (${g.instance.name})`,
-          detail: `Status: ${r.rawStatus}`,
-          href: '#servers',
+          detail: `Container status on ${g.instance.name} is "${r.rawStatus}"`,
+          remediation:
+            'Open Coolify → inspect container logs for crash/OOM errors and trigger a Restart or Redeploy.',
+          actionUrl: g.instance.baseUrl,
+          actionLabel: 'Open Coolify',
+          href: '#fleet',
         });
       }
     }
+  }
+
+  // Active hosted hostnames: only apps running in Coolify or monitored in UptimeRobot
+  // should raise CRITICAL SSL incidents (unhosted apex DNS zones stay informational in #domains).
+  const activeHostedHosts = new Set<string>(['pulse.scheuber.dev']);
+  const normalizeHost = (raw?: string | null): string | null => {
+    if (!raw) return null;
+    try {
+      const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      return new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+  for (const r of resources) {
+    if (r.isMock) continue;
+    const h = normalizeHost(r.fqdn);
+    if (h) activeHostedHosts.add(h);
+  }
+  for (const m of monitorViews) {
+    if (m.isMock) continue;
+    const h = normalizeHost(m.url);
+    if (h) activeHostedHosts.add(h);
   }
 
   const upCount = monitorViews.filter((m) => m.statusLabel === 'up').length;
@@ -543,27 +583,46 @@ export async function getDashboardSnapshot(options?: {
   let sslValidCount = 0;
   let sslExpiringSoonCount = 0;
   let sslInvalidCount = 0;
+  let activeSslCriticalCount = 0;
   for (const cert of sslRows) {
+    const cleanHost = cert.hostname.replace(/^www\./i, '').toLowerCase();
+    const isActiveApp = activeHostedHosts.has(cleanHost);
     if (!cert.valid || (cert.daysRemaining !== null && cert.daysRemaining < 0)) {
       sslInvalidCount += 1;
-      incidents.push({
-        id: `ssl:${cert.hostname}`,
-        source: 'ssl',
-        severity: 'critical',
-        title: `SSL ${cert.hostname}`,
-        detail: cert.error ?? 'Certificate invalid or expired',
-        href: '#fleet',
-      });
+      if (isActiveApp) {
+        activeSslCriticalCount += 1;
+        const isAltName = /ALTNAME|CERT_COMMON_NAME/i.test(cert.error ?? '');
+        incidents.push({
+          id: `ssl:${cert.hostname}`,
+          source: 'ssl',
+          severity: 'critical',
+          title: `SSL ${cert.hostname}`,
+          detail: cert.error
+            ? `TLS error: ${cert.error}${cert.issuer ? ` (issuer: ${cert.issuer})` : ''}`
+            : 'TLS certificate is invalid or expired',
+          remediation: isAltName
+            ? 'DNS points to a server presenting a certificate for a different domain. Verify A/AAAA records & Cloudflare Proxy (orange cloud), or redeploy in Coolify so Traefik issues a fresh Let’s Encrypt cert.'
+            : 'Check Coolify Traefik logs for Let’s Encrypt ACME renewal errors or verify Cloudflare Universal SSL is active.',
+          actionUrl: `https://${cert.hostname}`,
+          actionLabel: 'Test HTTPS',
+          href: '#domains',
+        });
+      }
     } else if (cert.daysRemaining !== null && cert.daysRemaining <= 14) {
       sslExpiringSoonCount += 1;
-      incidents.push({
-        id: `ssl:${cert.hostname}`,
-        source: 'ssl',
-        severity: cert.daysRemaining <= 3 ? 'critical' : 'warning',
-        title: `SSL ${cert.hostname}`,
-        detail: `Expires in ${cert.daysRemaining}d`,
-        href: '#fleet',
-      });
+      if (isActiveApp) {
+        if (cert.daysRemaining <= 3) activeSslCriticalCount += 1;
+        incidents.push({
+          id: `ssl:${cert.hostname}`,
+          source: 'ssl',
+          severity: cert.daysRemaining <= 3 ? 'critical' : 'warning',
+          title: `SSL ${cert.hostname}`,
+          detail: `TLS certificate expires in ${cert.daysRemaining}d (${cert.issuer ?? 'unknown issuer'})`,
+          remediation:
+            'Auto-renewal normally triggers 30d before expiry. Check Traefik ACME logs in Coolify or Cloudflare Edge Certificates.',
+          href: '#domains',
+        });
+      }
     } else {
       sslValidCount += 1;
     }
@@ -581,7 +640,9 @@ export async function getDashboardSnapshot(options?: {
         source: 'host',
         severity: host.memUsedPct >= 95 ? 'critical' : 'warning',
         title: `${label} RAM ${host.memUsedPct}%`,
-        detail: `Memory pressure on ${host.nodeName}`,
+        detail: `High memory pressure on ${host.nodeName} (${host.memUsedPct}% used)`,
+        remediation:
+          'Run "docker stats --no-stream" via SSH to find top consumers, stop unused Supabase sub-containers, or move side projects to Mac mini.',
         href: '#fleet',
       });
     }
@@ -591,7 +652,9 @@ export async function getDashboardSnapshot(options?: {
         source: 'host',
         severity: host.diskUsedPct >= 95 ? 'critical' : 'warning',
         title: `${label} Disk ${host.diskUsedPct}%`,
-        detail: `Low disk space on ${host.nodeName}`,
+        detail: `Low disk space on ${host.nodeName} (${host.diskUsedPct}% used)`,
+        remediation:
+          'Clean old Docker images/build cache via Coolify Cleanup or "docker system prune -af" via SSH.',
         href: '#fleet',
       });
     }
@@ -627,7 +690,11 @@ export async function getDashboardSnapshot(options?: {
         source: 'infomaniak',
         severity: d.daysRemaining <= 7 ? 'critical' : 'warning',
         title: `Domain ${d.domain}`,
-        detail: `Expires in ${d.daysRemaining}d`,
+        detail: `Infomaniak domain expires in ${d.daysRemaining}d`,
+        remediation:
+          'Open Infomaniak Manager → Domains and verify auto-renewal and payment method.',
+        actionUrl: 'https://manager.infomaniak.com',
+        actionLabel: 'Infomaniak',
         href: '#domains',
       });
     }
@@ -639,7 +706,11 @@ export async function getDashboardSnapshot(options?: {
         source: 'cloudflare',
         severity: 'critical',
         title: `Tunnel ${t.name}`,
-        detail: `Status: ${t.status} (${t.connectionsCount} conns)`,
+        detail: `Cloudflare Tunnel status is "${t.status}" (${t.connectionsCount} active connections)`,
+        remediation:
+          'Check Mac mini power/internet and restart cloudflared ("brew services restart cloudflared" or OrbStack container).',
+        actionUrl: 'https://one.dash.cloudflare.com',
+        actionLabel: 'Zero Trust',
         href: '#fleet',
       });
     }
@@ -782,7 +853,14 @@ export async function getDashboardSnapshot(options?: {
     redundancyPts = 4;
   }
 
-  const score = Math.max(0, Math.min(100, uptimePts + infraPts + redundancyPts));
+  // Deduct penalties for active SSL / Tunnel / Host incidents so score matches banner state
+  let extraPenalty = 0;
+  if (activeSslCriticalCount > 0) extraPenalty += Math.min(20, activeSslCriticalCount * 15);
+  if (cfTunnelsRows.some((t) => t.status.toLowerCase() !== 'healthy')) extraPenalty += 12;
+  if (incidents.some((i) => i.source === 'host' && i.severity === 'critical')) extraPenalty += 12;
+  else if (incidents.some((i) => i.source === 'host')) extraPenalty += 6;
+
+  const score = Math.max(0, Math.min(100, uptimePts + infraPts + redundancyPts - extraPenalty));
   const hasCriticalIncident = incidents.some((i) => i.severity === 'critical');
 
   let healthStatus: HealthScoreSummary['status'] = 'operational';

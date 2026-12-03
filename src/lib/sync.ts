@@ -522,9 +522,32 @@ async function evaluateIncidentTransitions(
     }
   }
 
-  // Evaluate SSL certificate expiry (alert when invalid or <= 14 days remaining)
+  // Evaluate SSL certificate expiry ONLY for actively hosted apps / UptimeRobot monitors
+  const activeHosts = new Set<string>(['pulse.scheuber.dev']);
+  const toHost = (raw?: string | null): string | null => {
+    if (!raw) return null;
+    try {
+      const u = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      return new URL(u).hostname.replace(/^www\./i, '').toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+  for (const r of db.select().from(coolifyResources).all()) {
+    if (r.isMock) continue;
+    const h = toHost(r.fqdn);
+    if (h) activeHosts.add(h);
+  }
+  for (const m of db.select().from(uptimeMonitors).all()) {
+    if (m.isMock) continue;
+    const h = toHost(m.url);
+    if (h) activeHosts.add(h);
+  }
+
   const certs = db.select().from(sslCertificates).all();
   for (const cert of certs) {
+    const cleanHost = cert.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!activeHosts.has(cleanHost)) continue;
     const expiringSoon =
       cert.daysRemaining !== null && cert.daysRemaining <= 14;
     const isAlert = !cert.valid || expiringSoon;

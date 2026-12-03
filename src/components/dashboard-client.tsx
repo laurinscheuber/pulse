@@ -1062,19 +1062,19 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         }
       />
 
-      {/* Active Incidents Banner (only rendered when something is actually wrong) */}
+      {/* Active Incidents Banner (only rendered when something is actually wrong, with Cause + How to Fix) */}
       {snapshot.incidents.length > 0 && (
         <section
           role="alert"
           aria-label="Active incidents"
-          className={`rounded-xl border px-4 py-2.5 text-xs ${
+          className={`rounded-xl border p-3.5 text-xs ${
             criticalIncidents.length > 0
-              ? 'border-rose-500/35 bg-rose-500/10 text-accent-rose'
-              : 'border-amber-500/35 bg-amber-500/10 text-accent-amber'
+              ? 'border-rose-500/35 bg-rose-500/8 text-accent-rose'
+              : 'border-amber-500/35 bg-amber-500/8 text-accent-amber'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-medium">
+            <div className="flex items-center gap-2 font-semibold">
               <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 {criticalIncidents.length > 0
@@ -1085,21 +1085,64 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                   : ''}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {snapshot.incidents.slice(0, 5).map((inc) => (
-                <a
-                  key={inc.id}
-                  href={inc.source === 'coolify' ? '#fleet' : inc.href}
-                  onClick={() => {
-                    if (inc.source === 'coolify') setFleetFilter('issues');
-                  }}
-                  title={inc.detail}
-                  className="inline-flex items-center rounded-md border border-current/25 bg-surface/70 px-2 py-0.5 font-mono text-[11px] hover:bg-surface"
-                >
-                  {inc.title}
-                </a>
-              ))}
-            </div>
+            <span className="font-mono text-[10px] opacity-80">
+              Active apps &amp; infrastructure
+            </span>
+          </div>
+
+          <div className="mt-2.5 space-y-2">
+            {snapshot.incidents.map((inc) => (
+              <div
+                key={inc.id}
+                className="rounded-lg border border-current/20 bg-surface/85 px-3 py-2.5 text-ink"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase ${
+                        inc.severity === 'critical'
+                          ? 'bg-rose-500/15 text-accent-rose'
+                          : 'bg-amber-500/15 text-accent-amber'
+                      }`}
+                    >
+                      {inc.severity}
+                    </span>
+                    <span className="font-semibold text-ink">{inc.title}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {inc.actionUrl && (
+                      <a
+                        href={inc.actionUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-subtle bg-elevated px-2 py-0.5 font-mono text-[10px] text-ink-secondary hover:border-accent-sky/60 hover:text-accent-sky"
+                      >
+                        <span>{inc.actionLabel ?? 'Open'}</span>
+                        <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                      </a>
+                    )}
+                    <a
+                      href={inc.source === 'coolify' ? '#fleet' : inc.href}
+                      onClick={() => {
+                        if (inc.source === 'coolify') setFleetFilter('issues');
+                      }}
+                      className="rounded-md border border-subtle bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-secondary hover:text-ink"
+                    >
+                      Inspect &rarr;
+                    </a>
+                  </div>
+                </div>
+
+                <p className="mt-1.5 font-mono text-[11px] text-ink-secondary">
+                  {inc.detail}
+                </p>
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  <strong className="font-medium text-ink-secondary">How to fix:</strong>{' '}
+                  {inc.remediation}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
       )}
