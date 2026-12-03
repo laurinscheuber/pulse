@@ -34,7 +34,7 @@ export async function POST() {
       'Failed to deliver alert. Check alert configuration and server logs.';
     return NextResponse.json(
       { ok: false, error: firstError, channels, results: report.channels },
-      { status: 502 }
+      { status: 422 }
     );
   }
 
