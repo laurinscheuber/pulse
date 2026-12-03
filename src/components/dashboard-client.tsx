@@ -1604,7 +1604,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                 type="button"
                 aria-pressed={seoPeriod === days}
                 onClick={() => saveSeoPeriod(days)}
-                className={`rounded-md px-2.5 py-0.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                   seoPeriod === days
                     ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
                     : 'text-ink-muted hover:text-ink'

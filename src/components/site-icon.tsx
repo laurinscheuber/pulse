@@ -84,10 +84,9 @@ export function SiteIcon({
     return (
       <span
         aria-hidden="true"
-        className={`inline-flex shrink-0 items-center justify-center rounded border font-mono font-semibold leading-none select-none ${dim} ${tone}`}
-      >
-        {initial}
-      </span>
+        data-initial={initial}
+        className={`site-monogram inline-flex shrink-0 items-center justify-center rounded border font-mono font-semibold leading-none select-none ${dim} ${tone}`}
+      />
     );
   }
 

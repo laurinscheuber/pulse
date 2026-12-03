@@ -219,7 +219,7 @@ export interface GscPropertyDetailData {
     isMock: boolean;
     lastSyncedAt: string;
   };
-  allProperties: Array<{ id: string; displayName: string }>;
+  allProperties: Array<{ id: string; displayName: string; siteUrl: string }>;
   dailyMetrics: GscDailyMetricRow[];
   summaries: Record<SeoPeriodDays, GscWindowSummary>;
   keywordsByPeriod: Record<SeoPeriodDays, GscTopKeywordRow[]>;
@@ -958,7 +958,11 @@ export async function getGscPropertyDetail(
 
   const [allProperties, dailyMetrics, keywords, pages] = [
     db
-      .select({ id: gscProperties.id, displayName: gscProperties.displayName })
+      .select({
+        id: gscProperties.id,
+        displayName: gscProperties.displayName,
+        siteUrl: gscProperties.siteUrl,
+      })
       .from(gscProperties)
       .orderBy(asc(gscProperties.displayName))
       .all(),

@@ -113,6 +113,7 @@
 
   accent-color: var(--accent-sky);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  interpolate-size: allow-keywords;
 }
 
 @theme inline {
@@ -167,6 +168,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+::selection {
+  background-color: color-mix(in srgb, var(--accent-sky) 24%, transparent);
+  color: var(--text-primary);
+}
+
+.site-monogram::before {
+  content: attr(data-initial);
+}
+
 /* Native <dialog> modal scroll containment & backdrop (Modern Web Guidance) */
 dialog:modal {
   overscroll-behavior: contain;
@@ -177,6 +187,283 @@ dialog::backdrop {
   overscroll-behavior: contain;
   background-color: rgba(9, 9, 11, 0.55);
   backdrop-filter: blur(4px);
+}
+
+/* Viewport-aware native popover panels (Settings, Node Switcher, Date Range Picker) */
+[popover].pulse-popover {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  box-shadow:
+    0 18px 40px -10px rgba(0, 0, 0, 0.24),
+    0 4px 14px -3px rgba(0, 0, 0, 0.12),
+    0 0 0 1px color-mix(in srgb, var(--border-strong) 35%, transparent);
+  max-inline-size: calc(100vw - 1rem);
+  max-block-size: min(80dvh, 36rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.985);
+  transform-origin: top center;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-behavior: allow-discrete;
+}
+
+[popover].pulse-popover:popover-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  [popover].pulse-popover:popover-open {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+/* Gate inset/margin reset inside @supports so unsupported browsers never strand popovers at (0,0) */
+@supports (position-area: block-end) {
+  [popover].pulse-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    margin-block-start: 0.5rem;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  [popover].pulse-popover--end {
+    position-area: block-end span-inline-start;
+    transform-origin: top right;
+  }
+
+  [popover].pulse-popover--start {
+    position-area: block-end span-inline-end;
+    transform-origin: top left;
+  }
+}
+
+/* Branded customizable <select> matching Pulse surfaces & tokens */
+.pulse-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-inline-size: 12.5rem;
+  max-inline-size: 18rem;
+  min-block-size: 2rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.pulse-select:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-elevated);
+}
+
+.pulse-select:focus-visible {
+  outline: 2px solid var(--accent-sky);
+  outline-offset: 2px;
+  border-color: var(--accent-sky);
+}
+
+@supports not (appearance: base-select) {
+  .pulse-select {
+    appearance: none;
+    padding-inline-end: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 0.875rem;
+  }
+}
+
+@supports (appearance: base-select) {
+  .pulse-select,
+  .pulse-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .pulse-select > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    flex: 1;
+    text-align: start;
+  }
+
+  .pulse-select selectedcontent {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pulse-select selectedcontent .pulse-option-meta {
+    display: none;
+  }
+
+  .pulse-select::picker-icon {
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 140ms ease;
+  }
+
+  .pulse-select:hover::picker-icon,
+  .pulse-select:open::picker-icon {
+    color: var(--text-primary);
+  }
+
+  .pulse-select:open {
+    border-color: color-mix(in srgb, var(--accent-sky) 65%, var(--border-subtle));
+    background-color: var(--bg-elevated);
+  }
+
+  .pulse-select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+
+  /* Picker stays naturally scrollable (never overflow: hidden) */
+  .pulse-select::picker(select) {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    padding: 0.375rem;
+    margin-block-start: 0.375rem;
+    min-inline-size: max(anchor-size(width), 15.5rem);
+    max-block-size: min(55dvh, 22rem);
+    box-shadow:
+      0 18px 40px -10px rgba(0, 0, 0, 0.24),
+      0 4px 14px -3px rgba(0, 0, 0, 0.12),
+      0 0 0 1px color-mix(in srgb, var(--border-strong) 35%, transparent);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+    transform-origin: top center;
+    transition-property: display, overlay, opacity, transform;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  .pulse-select:open::picker(select) {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    .pulse-select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.985);
+    }
+  }
+
+  .pulse-select option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.55rem;
+    border-radius: 0.5rem;
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    line-height: 1.25;
+    cursor: pointer;
+    transition:
+      background-color 110ms ease,
+      color 110ms ease;
+  }
+
+  .pulse-select option + option {
+    margin-block-start: 0.125rem;
+  }
+
+  .pulse-select option:hover,
+  .pulse-select option:focus-visible {
+    background-color: var(--bg-hover);
+    outline: none;
+  }
+
+  /* Multiple indicators for selected state: tinted surface + ring + semibold + sky checkmark */
+  .pulse-select option:checked {
+    background-color: color-mix(in srgb, var(--accent-sky) 13%, transparent);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-sky) 30%, transparent);
+  }
+
+  .pulse-select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--accent-sky);
+    font-size: 0.75rem;
+  }
+}
+
+/* Native <input type="date"> themed to match Pulse light/dark design system */
+.pulse-date-input {
+  inline-size: 100%;
+  min-block-size: 2rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  color-scheme: inherit;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.pulse-date-input:hover {
+  border-color: var(--border-strong);
+}
+
+.pulse-date-input:focus-visible {
+  outline: 2px solid var(--accent-sky);
+  outline-offset: 1px;
+  border-color: var(--accent-sky);
+  background-color: var(--bg-surface);
+}
+
+.pulse-date-input:user-invalid {
+  border-color: var(--accent-rose);
+}
+
+.pulse-date-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 0.25rem;
+  padding: 0.15rem;
+  opacity: 0.72;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.pulse-date-input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: var(--bg-hover);
 }
 
 /* Active section indicator in TopBar navigation (not color-only: pill + bottom accent) */
@@ -381,7 +668,10 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  .pulse-select::picker(select),
+  .pulse-select::picker-icon,
+  [popover].pulse-popover {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
