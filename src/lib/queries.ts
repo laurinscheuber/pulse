@@ -1,6 +1,8 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { getDb } from '@/db';
 import {
+  cloudflareTunnels,
+  cloudflareZones,
   coolifyInstances,
   coolifyResources,
   gscDailyMetrics,
@@ -8,15 +10,21 @@ import {
   gscTopKeywords,
   gscTopPages,
   incidentEvents,
+  infomaniakDomains,
+  infomaniakInfra,
   sslCertificates,
   syncLogs,
   uptimeMonitors,
+  type CloudflareTunnelRow,
+  type CloudflareZoneRow,
   type CoolifyInstanceRow,
   type CoolifyResourceRow,
   type GscDailyMetricRow,
   type GscTopKeywordRow,
   type GscTopPageRow,
   type IncidentEventRow,
+  type InfomaniakDomainRow,
+  type InfomaniakInfraRow,
   type SslCertificateRow,
   type SyncLogRow,
 } from '@/db/schema';
@@ -94,11 +102,43 @@ export interface UptimeMonitorView {
 
 export interface ActiveIncident {
   id: string;
-  source: 'uptime' | 'coolify' | 'ssl' | 'host';
+  source: 'uptime' | 'coolify' | 'ssl' | 'host' | 'infomaniak' | 'cloudflare';
   severity: 'critical' | 'warning';
   title: string;
   detail: string;
   href: string;
+}
+
+export interface DomainPortfolioRow {
+  domain: string;
+  registrar: 'Infomaniak' | 'External';
+  expiredAt: string | null;
+  daysRemaining: number | null;
+  ssl: SslCertificateRow | null;
+  cloudflareZone: CloudflareZoneRow | null;
+  cacheHitPct: number | null;
+  locked: boolean;
+}
+
+export interface CloudProvidersSummary {
+  infomaniak: {
+    configured: boolean;
+    domainsCount: number;
+    expiringSoonCount: number;
+    vps: InfomaniakInfraRow | null;
+    swissBackup: InfomaniakInfraRow | null;
+  };
+  cloudflare: {
+    configured: boolean;
+    zonesCount: number;
+    tunnels: CloudflareTunnelRow[];
+    totalRequests7d: number;
+    totalCachedRequests7d: number;
+    totalThreats7d: number;
+    totalUniques7d: number;
+    cacheHitPct7d: number;
+  };
+  portfolio: DomainPortfolioRow[];
 }
 
 export interface IncidentHistorySummary {
@@ -134,6 +174,7 @@ export interface DashboardSnapshot {
   health: HealthScoreSummary;
   hostMetrics: ClusterHostMetrics;
   ssl: SslSummary;
+  cloud: CloudProvidersSummary;
   incidentHistory: IncidentHistorySummary;
   mockModules: {
     gsc: boolean;
@@ -563,6 +604,128 @@ export async function getDashboardSnapshot(options?: {
     .limit(20)
     .all();
 
+  // Infomaniak & Cloudflare unified portfolio
+  const ikDomainsRows = db
+    .select()
+    .from(infomaniakDomains)
+    .orderBy(asc(infomaniakDomains.daysRemaining))
+    .all();
+  const ikInfraRows = db.select().from(infomaniakInfra).all();
+  const cfZonesRows = db
+    .select()
+    .from(cloudflareZones)
+    .orderBy(desc(cloudflareZones.requests7d))
+    .all();
+  const cfTunnelsRows = db.select().from(cloudflareTunnels).all();
+
+  let ikExpiringSoonCount = 0;
+  for (const d of ikDomainsRows) {
+    if (d.daysRemaining !== null && d.daysRemaining <= 30) {
+      ikExpiringSoonCount += 1;
+      incidents.push({
+        id: `infomaniak:domain:${d.domain}`,
+        source: 'infomaniak',
+        severity: d.daysRemaining <= 7 ? 'critical' : 'warning',
+        title: `Domain ${d.domain}`,
+        detail: `Expires in ${d.daysRemaining}d`,
+        href: '#domains',
+      });
+    }
+  }
+  for (const t of cfTunnelsRows) {
+    if (t.status.toLowerCase() !== 'healthy') {
+      incidents.push({
+        id: `cloudflare:tunnel:${t.id}`,
+        source: 'cloudflare',
+        severity: 'critical',
+        title: `Tunnel ${t.name}`,
+        detail: `Status: ${t.status} (${t.connectionsCount} conns)`,
+        href: '#fleet',
+      });
+    }
+  }
+
+  const sslByRoot = new Map<string, SslCertificateRow>();
+  for (const c of sslRows) {
+    const clean = c.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!sslByRoot.has(clean)) sslByRoot.set(clean, c);
+  }
+  const cfByZone = new Map<string, CloudflareZoneRow>(
+    cfZonesRows.map((z) => [z.name.toLowerCase(), z])
+  );
+  const ikByDomain = new Map<string, InfomaniakDomainRow>(
+    ikDomainsRows.map((d) => [d.domain.toLowerCase(), d])
+  );
+
+  const allRootDomains = new Set<string>([
+    ...ikByDomain.keys(),
+    ...cfByZone.keys(),
+  ]);
+  const portfolio: DomainPortfolioRow[] = [...allRootDomains].map((dom) => {
+    const ik = ikByDomain.get(dom) ?? null;
+    const cf = cfByZone.get(dom) ?? null;
+    const ssl = sslByRoot.get(dom) ?? null;
+    const cacheHitPct =
+      cf && cf.requests7d > 0
+        ? Math.round((cf.cachedRequests7d / cf.requests7d) * 1000) / 10
+        : null;
+    return {
+      domain: dom,
+      registrar: ik ? 'Infomaniak' : 'External',
+      expiredAt: ik?.expiredAt ?? null,
+      daysRemaining: ik?.daysRemaining ?? null,
+      ssl,
+      cloudflareZone: cf,
+      cacheHitPct,
+      locked: Boolean(ik?.locked),
+    };
+  });
+  portfolio.sort((a, b) => {
+    const aDays = a.daysRemaining ?? 99999;
+    const bDays = b.daysRemaining ?? 99999;
+    if (aDays !== bDays) return aDays - bDays;
+    return (b.cloudflareZone?.requests7d ?? 0) - (a.cloudflareZone?.requests7d ?? 0);
+  });
+
+  const totalRequests7d = cfZonesRows.reduce((s, z) => s + z.requests7d, 0);
+  const totalCachedRequests7d = cfZonesRows.reduce(
+    (s, z) => s + z.cachedRequests7d,
+    0
+  );
+  const totalThreats7d = cfZonesRows.reduce((s, z) => s + z.threats7d, 0);
+  const totalUniques7d = cfZonesRows.reduce((s, z) => s + z.uniques7d, 0);
+  const cacheHitPct7d =
+    totalRequests7d > 0
+      ? Math.round((totalCachedRequests7d / totalRequests7d) * 1000) / 10
+      : 0;
+
+  const cloud: CloudProvidersSummary = {
+    infomaniak: {
+      configured:
+        Boolean(process.env.INFOMANIAK_API_TOKEN?.trim()) ||
+        ikDomainsRows.length > 0 ||
+        ikInfraRows.length > 0,
+      domainsCount: ikDomainsRows.length,
+      expiringSoonCount: ikExpiringSoonCount,
+      vps: ikInfraRows.find((i) => i.kind === 'vps') ?? null,
+      swissBackup: ikInfraRows.find((i) => i.kind === 'swiss_backup') ?? null,
+    },
+    cloudflare: {
+      configured:
+        Boolean(process.env.CLOUDFLARE_API_TOKEN?.trim()) ||
+        cfZonesRows.length > 0 ||
+        cfTunnelsRows.length > 0,
+      zonesCount: cfZonesRows.length,
+      tunnels: cfTunnelsRows,
+      totalRequests7d,
+      totalCachedRequests7d,
+      totalThreats7d,
+      totalUniques7d,
+      cacheHitPct7d,
+    },
+    portfolio,
+  };
+
   const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const recent30dEvents = historyEvents.filter(
     (e) => (Date.parse(e.startedAt) || 0) >= thirtyDaysAgoMs
@@ -662,6 +825,7 @@ export async function getDashboardSnapshot(options?: {
       expiringSoonCount: sslExpiringSoonCount,
       invalidCount: sslInvalidCount,
     },
+    cloud,
     incidentHistory: {
       events: historyEvents,
       last30dCount: recent30dEvents.length,

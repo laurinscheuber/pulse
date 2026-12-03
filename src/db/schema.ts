@@ -158,6 +158,61 @@ export const sslCertificates = sqliteTable('ssl_certificates', {
 });
 
 // ---------------------------------------------------------------------------
+// Module 5: Infomaniak (Domains, Swiss Backup, VPS)
+// ---------------------------------------------------------------------------
+
+export const infomaniakDomains = sqliteTable('infomaniak_domains', {
+  id: text('id').primaryKey(),
+  domain: text('domain').notNull().unique(),
+  expiredAt: text('expired_at'),
+  daysRemaining: integer('days_remaining'),
+  locked: integer('locked', { mode: 'boolean' }).notNull().default(false),
+  maintenance: integer('maintenance', { mode: 'boolean' }).notNull().default(false),
+  syncedAt: text('synced_at').notNull(),
+});
+
+export const infomaniakInfra = sqliteTable('infomaniak_infra', {
+  id: text('id').primaryKey(), // e.g. 'vps:47724', 'swiss_backup:40011'
+  kind: text('kind').notNull(), // 'vps' | 'swiss_backup'
+  name: text('name').notNull(),
+  detail: text('detail'),
+  expiredAt: text('expired_at'),
+  daysRemaining: integer('days_remaining'),
+  storageTotalBytes: integer('storage_total_bytes'),
+  storageUsedBytes: integer('storage_used_bytes'),
+  locked: integer('locked', { mode: 'boolean' }).notNull().default(false),
+  maintenance: integer('maintenance', { mode: 'boolean' }).notNull().default(false),
+  syncedAt: text('synced_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Module 6: Cloudflare (Zones 7d Edge Analytics & Tunnels)
+// ---------------------------------------------------------------------------
+
+export const cloudflareZones = sqliteTable('cloudflare_zones', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  status: text('status').notNull().default('active'),
+  plan: text('plan'),
+  requests7d: integer('requests_7d').notNull().default(0),
+  cachedRequests7d: integer('cached_requests_7d').notNull().default(0),
+  threats7d: integer('threats_7d').notNull().default(0),
+  bytes7d: integer('bytes_7d').notNull().default(0),
+  uniques7d: integer('uniques_7d').notNull().default(0),
+  requests24h: integer('requests_24h').notNull().default(0),
+  threats24h: integer('threats_24h').notNull().default(0),
+  syncedAt: text('synced_at').notNull(),
+});
+
+export const cloudflareTunnels = sqliteTable('cloudflare_tunnels', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  status: text('status').notNull(),
+  connectionsCount: integer('connections_count').notNull().default(0),
+  syncedAt: text('synced_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
 // Incident Alert State Tracking & Historical Timeline (MTTR)
 // ---------------------------------------------------------------------------
 
@@ -217,5 +272,9 @@ export type CoolifyInstanceRow = typeof coolifyInstances.$inferSelect;
 export type CoolifyResourceRow = typeof coolifyResources.$inferSelect;
 export type UptimeMonitorRow = typeof uptimeMonitors.$inferSelect;
 export type SslCertificateRow = typeof sslCertificates.$inferSelect;
+export type InfomaniakDomainRow = typeof infomaniakDomains.$inferSelect;
+export type InfomaniakInfraRow = typeof infomaniakInfra.$inferSelect;
+export type CloudflareZoneRow = typeof cloudflareZones.$inferSelect;
+export type CloudflareTunnelRow = typeof cloudflareTunnels.$inferSelect;
 export type IncidentEventRow = typeof incidentEvents.$inferSelect;
 export type SyncLogRow = typeof syncLogs.$inferSelect;

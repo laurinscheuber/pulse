@@ -64,6 +64,27 @@ export default async function HomePage() {
       href: mon.url || '/#uptime',
       external: Boolean(mon.url),
     })),
+    ...snapshot.cloud.portfolio.map<PaletteSearchItem>((dom) => ({
+      id: `domain:${dom.domain}`,
+      group: 'Projects',
+      title: dom.domain,
+      subtitle: [
+        dom.daysRemaining !== null ? `Renews in ${dom.daysRemaining}d` : null,
+        dom.cloudflareZone
+          ? `CF 7d: ${dom.cloudflareZone.requests7d} req`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      badge: dom.cloudflareZone ? 'CF + Domain' : 'Infomaniak',
+      badgeTone:
+        dom.daysRemaining !== null && dom.daysRemaining <= 30
+          ? 'amber'
+          : 'sky',
+      keywords: `domain renewal infomaniak cloudflare ${dom.domain}`,
+      href: `https://${dom.domain}`,
+      external: true,
+    })),
   ];
 
   return (

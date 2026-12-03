@@ -107,6 +107,53 @@ CREATE TABLE IF NOT EXISTS ssl_certificates (
   checked_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS infomaniak_domains (
+  id TEXT PRIMARY KEY NOT NULL,
+  domain TEXT NOT NULL UNIQUE,
+  expired_at TEXT,
+  days_remaining INTEGER,
+  locked INTEGER NOT NULL DEFAULT 0,
+  maintenance INTEGER NOT NULL DEFAULT 0,
+  synced_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS infomaniak_infra (
+  id TEXT PRIMARY KEY NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  detail TEXT,
+  expired_at TEXT,
+  days_remaining INTEGER,
+  storage_total_bytes INTEGER,
+  storage_used_bytes INTEGER,
+  locked INTEGER NOT NULL DEFAULT 0,
+  maintenance INTEGER NOT NULL DEFAULT 0,
+  synced_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cloudflare_zones (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'active',
+  plan TEXT,
+  requests_7d INTEGER NOT NULL DEFAULT 0,
+  cached_requests_7d INTEGER NOT NULL DEFAULT 0,
+  threats_7d INTEGER NOT NULL DEFAULT 0,
+  bytes_7d INTEGER NOT NULL DEFAULT 0,
+  uniques_7d INTEGER NOT NULL DEFAULT 0,
+  requests_24h INTEGER NOT NULL DEFAULT 0,
+  threats_24h INTEGER NOT NULL DEFAULT 0,
+  synced_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cloudflare_tunnels (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  connections_count INTEGER NOT NULL DEFAULT 0,
+  synced_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS alert_states (
   key TEXT PRIMARY KEY NOT NULL,
   source TEXT NOT NULL,

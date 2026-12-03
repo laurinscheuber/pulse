@@ -2,6 +2,8 @@ import { and, desc, eq, isNull, notInArray } from 'drizzle-orm';
 import { getDb, getSqlite } from '@/db';
 import {
   alertStates,
+  cloudflareTunnels,
+  cloudflareZones,
   coolifyInstances,
   coolifyResources,
   gscDailyMetrics,
@@ -9,12 +11,16 @@ import {
   gscTopKeywords,
   gscTopPages,
   incidentEvents,
+  infomaniakDomains,
+  infomaniakInfra,
   sslCertificates,
   syncLogs,
   uptimeMonitors,
 } from '@/db/schema';
+import { fetchCloudflareData } from '@/lib/clients/cloudflare';
 import { fetchCoolifyData, type CoolifyFetchResult } from '@/lib/clients/coolify';
 import { fetchGscData, type GscFetchResult } from '@/lib/clients/gsc';
+import { fetchInfomaniakData } from '@/lib/clients/infomaniak';
 import { sendNtfyAlert } from '@/lib/clients/ntfy';
 import {
   extractCheckableHostnames,
@@ -277,11 +283,122 @@ function persistUptimeResult(
 
 interface ObservedCheck {
   key: string;
-  source: 'uptime' | 'coolify' | 'ssl' | 'host';
+  source: 'uptime' | 'coolify' | 'ssl' | 'host' | 'infomaniak' | 'cloudflare';
   severity: 'critical' | 'warning';
   label: string;
   state: 'ok' | 'alert';
   detail: string;
+}
+
+async function syncInfomaniak(force: boolean): Promise<void> {
+  if (!process.env.INFOMANIAK_API_TOKEN?.trim()) return;
+  const db = getDb();
+
+  if (!force) {
+    const existing = db.select().from(infomaniakDomains).all();
+    if (existing.length > 0) {
+      const newestMs = Math.max(
+        ...existing.map((r) => Date.parse(r.syncedAt) || 0)
+      );
+      if (Date.now() - newestMs < 6 * 60 * 60 * 1000) return;
+    }
+  }
+
+  const res = await fetchInfomaniakData();
+  if (!res.configured) return;
+  const syncedAt = new Date().toISOString();
+  const sqlite = getSqlite();
+
+  const tx = sqlite.transaction(() => {
+    if (res.domains.length > 0) {
+      db.delete(infomaniakDomains).run();
+      for (const d of res.domains) {
+        db.insert(infomaniakDomains)
+          .values({
+            id: d.id,
+            domain: d.domain,
+            expiredAt: d.expiredAt,
+            daysRemaining: d.daysRemaining,
+            locked: d.locked,
+            maintenance: d.maintenance,
+            syncedAt,
+          })
+          .run();
+      }
+    }
+
+    if (res.infra.length > 0) {
+      db.delete(infomaniakInfra).run();
+      for (const item of res.infra) {
+        db.insert(infomaniakInfra)
+          .values({
+            id: item.id,
+            kind: item.kind,
+            name: item.name,
+            detail: item.detail,
+            expiredAt: item.expiredAt,
+            daysRemaining: item.daysRemaining,
+            storageTotalBytes: item.storageTotalBytes,
+            storageUsedBytes: item.storageUsedBytes,
+            locked: item.locked,
+            maintenance: item.maintenance,
+            syncedAt,
+          })
+          .run();
+      }
+    }
+  });
+  tx();
+}
+
+async function syncCloudflare(): Promise<void> {
+  if (!process.env.CLOUDFLARE_API_TOKEN?.trim()) return;
+  const res = await fetchCloudflareData();
+  if (!res.configured) return;
+
+  const db = getDb();
+  const syncedAt = new Date().toISOString();
+  const sqlite = getSqlite();
+
+  const tx = sqlite.transaction(() => {
+    if (res.zones.length > 0) {
+      db.delete(cloudflareZones).run();
+      for (const z of res.zones) {
+        db.insert(cloudflareZones)
+          .values({
+            id: z.id,
+            name: z.name,
+            status: z.status,
+            plan: z.plan,
+            requests7d: z.requests7d,
+            cachedRequests7d: z.cachedRequests7d,
+            threats7d: z.threats7d,
+            bytes7d: z.bytes7d,
+            uniques7d: z.uniques7d,
+            requests24h: z.requests24h,
+            threats24h: z.threats24h,
+            syncedAt,
+          })
+          .run();
+      }
+    }
+
+    if (res.tunnels.length > 0) {
+      db.delete(cloudflareTunnels).run();
+      for (const t of res.tunnels) {
+        db.insert(cloudflareTunnels)
+          .values({
+            id: t.id,
+            name: t.name,
+            status: t.status,
+            connectionsCount: t.connectionsCount,
+            syncedAt,
+          })
+          .run();
+      }
+    }
+  });
+  tx();
 }
 
 async function syncSslCertificates(force: boolean): Promise<number> {
@@ -449,6 +566,54 @@ async function evaluateIncidentTransitions(
         host.diskUsedPct >= 90
           ? `High disk usage on ${host.nodeName}: ${host.diskUsedPct}% used`
           : `Disk usage on ${host.nodeName} normalized (${host.diskUsedPct}%)`,
+    });
+  }
+
+  // Evaluate Infomaniak domain renewals (alert <= 30d warning, <= 7d critical) & infra locks/maintenance
+  const ikDomains = db.select().from(infomaniakDomains).all();
+  for (const dom of ikDomains) {
+    const expiring = dom.daysRemaining !== null && dom.daysRemaining <= 30;
+    const isCritical = dom.daysRemaining !== null && dom.daysRemaining <= 7;
+    observed.push({
+      key: `infomaniak:domain:${dom.domain}`,
+      source: 'infomaniak',
+      severity: isCritical ? 'critical' : 'warning',
+      label: `Domain ${dom.domain}`,
+      state: expiring ? 'alert' : 'ok',
+      detail: expiring
+        ? `Infomaniak domain ${dom.domain} expires in ${dom.daysRemaining}d`
+        : `Infomaniak domain ${dom.domain} renewed (${dom.daysRemaining ?? '?'}d left)`,
+    });
+  }
+
+  const ikInfra = db.select().from(infomaniakInfra).all();
+  for (const item of ikInfra) {
+    const isIssue = item.maintenance || item.locked;
+    observed.push({
+      key: `infomaniak:infra:${item.id}`,
+      source: 'infomaniak',
+      severity: item.locked ? 'critical' : 'warning',
+      label: `Infomaniak ${item.name}`,
+      state: isIssue ? 'alert' : 'ok',
+      detail: isIssue
+        ? `Infomaniak ${item.name} flagged (${item.locked ? 'LOCKED' : 'MAINTENANCE'})`
+        : `Infomaniak ${item.name} normal again`,
+    });
+  }
+
+  // Evaluate Cloudflare Tunnel health (Mac-Mini-Coolify)
+  const cfTunnels = db.select().from(cloudflareTunnels).all();
+  for (const tun of cfTunnels) {
+    const isAlert = tun.status.toLowerCase() !== 'healthy';
+    observed.push({
+      key: `cloudflare:tunnel:${tun.id}`,
+      source: 'cloudflare',
+      severity: 'critical',
+      label: `Tunnel ${tun.name}`,
+      state: isAlert ? 'alert' : 'ok',
+      detail: isAlert
+        ? `Cloudflare Tunnel "${tun.name}" is ${tun.status.toUpperCase()} (${tun.connectionsCount} connections)`
+        : `Cloudflare Tunnel "${tun.name}" is HEALTHY again (${tun.connectionsCount} connections)`,
     });
   }
 
@@ -707,13 +872,20 @@ async function executeSync(
     finishedAt
   );
 
-  // Refresh TLS/SSL certificate expiry checks (always on manual/daily/startup; every 6h on health_cron)
+  // Refresh SSL certs, Infomaniak domains/backups, and Cloudflare tunnels/analytics in parallel
   if (sources.includes('coolify') || sources.includes('uptimerobot')) {
-    try {
-      await syncSslCertificates(trigger !== 'health_cron');
-    } catch (err) {
-      console.error('[sync:ssl] Certificate check failed:', err);
-    }
+    const isFull = trigger !== 'health_cron';
+    await Promise.allSettled([
+      syncSslCertificates(isFull).catch((err) => {
+        console.error('[sync:ssl] Certificate check failed:', err);
+      }),
+      syncInfomaniak(isFull).catch((err) => {
+        console.error('[sync:infomaniak] Sync failed:', err);
+      }),
+      syncCloudflare().catch((err) => {
+        console.error('[sync:cloudflare] Sync failed:', err);
+      }),
+    ]);
   }
 
   // Evaluate state transitions for live Coolify, UptimeRobot, SSL & Host incidents

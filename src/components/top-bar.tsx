@@ -31,8 +31,11 @@ interface TopBarProps {
 const SECTION_LINKS = [
   { id: 'fleet', label: 'Projects', href: '/#fleet' },
   { id: 'uptime', label: 'Uptime', href: '/#uptime' },
+  { id: 'domains', label: 'Domains', href: '/#domains' },
   { id: 'seo', label: 'SEO', href: '/#seo' },
 ] as const;
+
+type SectionId = (typeof SECTION_LINKS)[number]['id'];
 
 export function TopBar({
   nodeName,
@@ -46,9 +49,7 @@ export function TopBar({
   const navRef = useRef<HTMLElement>(null);
   const manualPickLockUntilRef = useRef<number>(0);
   const lastScrollYRef = useRef<number>(0);
-  const [activeSection, setActiveSection] = useState<'fleet' | 'uptime' | 'seo'>(
-    'fleet'
-  );
+  const [activeSection, setActiveSection] = useState<SectionId>('fleet');
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{
     type: 'ok' | 'warn' | 'error';
@@ -64,9 +65,9 @@ export function TopBar({
   useEffect(() => {
     if (!isHome) return;
 
-    const computeVisibleSection = (): 'fleet' | 'uptime' | 'seo' => {
+    const computeVisibleSection = (): SectionId => {
       const headerOffset = 140;
-      let current: 'fleet' | 'uptime' | 'seo' = 'fleet';
+      let current: SectionId = 'fleet';
       for (const item of SECTION_LINKS) {
         const el = document.getElementById(item.id);
         if (!el) continue;
@@ -80,7 +81,12 @@ export function TopBar({
 
     const syncFromHashOrScroll = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash === 'fleet' || hash === 'uptime' || hash === 'seo') {
+      if (
+        hash === 'fleet' ||
+        hash === 'uptime' ||
+        hash === 'domains' ||
+        hash === 'seo'
+      ) {
         setActiveSection(hash);
       } else {
         setActiveSection(computeVisibleSection());

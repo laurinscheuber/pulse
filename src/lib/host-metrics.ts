@@ -67,11 +67,49 @@ function readDiskUsage(): {
   return { total: null, used: null, usedPct: null };
 }
 
-export function collectLocalHostMetrics(): HostMetricsSnapshot {
+function readLinuxCpuTimes(): { idle: number; total: number } | null {
+  if (os.platform() !== 'linux') return null;
+  try {
+    const line = fs.readFileSync('/proc/stat', 'utf8').split('\n')[0];
+    if (!line?.startsWith('cpu ')) return null;
+    const nums = line
+      .trim()
+      .split(/\s+/)
+      .slice(1)
+      .map((n) => Number.parseInt(n, 10))
+      .filter((n) => Number.isFinite(n));
+    if (nums.length < 4) return null;
+    const idle = (nums[3] ?? 0) + (nums[4] ?? 0); // idle + iowait
+    const total = nums.reduce((acc, v) => acc + v, 0);
+    return { idle, total };
+  } catch {
+    return null;
+  }
+}
+
+async function sampleLinuxCpuPct(): Promise<number | null> {
+  const first = readLinuxCpuTimes();
+  if (!first) return null;
+  await new Promise((r) => setTimeout(r, 150));
+  const second = readLinuxCpuTimes();
+  if (!second) return null;
+  const totalDelta = second.total - first.total;
+  const idleDelta = second.idle - first.idle;
+  if (totalDelta <= 0) return null;
+  const busy = Math.max(0, totalDelta - idleDelta);
+  return Math.min(100, Math.round((busy / totalDelta) * 1000) / 10);
+}
+
+export function collectLocalHostMetrics(
+  sampledCpuPct?: number | null
+): HostMetricsSnapshot {
   const nodeName = process.env.NODE_NAME?.trim() || 'local-dev';
   const cpus = Math.max(1, os.cpus().length);
   const load1m = Math.round((os.loadavg()[0] ?? 0) * 100) / 100;
-  const cpuLoadPct = Math.min(100, Math.round((load1m / cpus) * 1000) / 10);
+  const cpuLoadPct =
+    typeof sampledCpuPct === 'number'
+      ? sampledCpuPct
+      : Math.min(100, Math.round((load1m / cpus) * 1000) / 10);
 
   const linuxMem = readLinuxMemInfo();
   const memTotalBytes = linuxMem ? linuxMem.total : os.totalmem();
@@ -139,15 +177,26 @@ async function fetchPeerHostMetrics(
   }
 }
 
+export async function collectLocalHostMetricsAsync(): Promise<HostMetricsSnapshot> {
+  const cpuPct = await sampleLinuxCpuPct();
+  return collectLocalHostMetrics(cpuPct);
+}
+
 export async function getClusterHostMetrics(): Promise<ClusterHostMetrics> {
-  const local = collectLocalHostMetrics();
-  const isFailoverNode = /failover|mac|secondary/i.test(local.nodeName);
+  const localNode = process.env.NODE_NAME?.trim() || 'local-dev';
+  const isFailoverNode = /failover|mac|secondary/i.test(localNode);
 
   if (!isFailoverNode) {
-    const failover = await fetchPeerHostMetrics(process.env.FAILOVER_HEALTH_URL);
+    const [local, failover] = await Promise.all([
+      collectLocalHostMetricsAsync(),
+      fetchPeerHostMetrics(process.env.FAILOVER_HEALTH_URL),
+    ]);
     return { primary: local, failover };
   }
 
-  const primary = await fetchPeerHostMetrics(process.env.PRIMARY_HEALTH_URL);
+  const [local, primary] = await Promise.all([
+    collectLocalHostMetricsAsync(),
+    fetchPeerHostMetrics(process.env.PRIMARY_HEALTH_URL),
+  ]);
   return { primary, failover: local };
 }

@@ -7,13 +7,16 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Cloud,
   ExternalLink,
   Globe,
+  HardDrive,
   Info,
   Layers,
   Lock,
   Search,
   Server,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -25,6 +28,7 @@ import type { SslCertificateRow } from '@/db/schema';
 import type { HostMetricsSnapshot } from '@/lib/host-metrics';
 import type {
   DashboardSnapshot,
+  DomainPortfolioRow,
   GscPropertyOverview,
   SeoPeriodDays,
   UptimeMonitorView,
@@ -201,7 +205,7 @@ function HostMetricsBar({ metrics }: { metrics: HostMetricsSnapshot }) {
     {
       label: 'CPU',
       pct: metrics.cpuLoadPct,
-      detail: `${metrics.load1m.toFixed(2)} / ${metrics.cpus}c`,
+      detail: `${Math.round(metrics.cpuLoadPct)}% (Load ${metrics.load1m.toFixed(2)} / ${metrics.cpus}c)`,
     },
     {
       label: 'RAM',
@@ -738,6 +742,154 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
     []
   );
 
+  const domainColumns = useMemo<TableColumn<DomainPortfolioRow>[]>(
+    () => [
+      {
+        key: 'domain',
+        label: 'Domain',
+        sortable: true,
+        sortType: 'string',
+        isRowHeader: true,
+        sortValue: (row) => row.domain,
+        render: (row) => (
+          <div className="flex items-center gap-1.5">
+            <Globe className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <a
+              href={`https://${row.domain}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="truncate font-medium text-ink hover:text-accent-sky"
+            >
+              {row.domain}
+            </a>
+            {row.cloudflareZone && (
+              <span
+                title={`Cloudflare (${row.cloudflareZone.plan ?? 'Active'})`}
+                className="rounded border border-sky-500/30 bg-sky-500/10 px-1 py-0.2 font-mono text-[9px] font-medium text-accent-sky"
+              >
+                CF
+              </span>
+            )}
+            {row.registrar === 'Infomaniak' && (
+              <span
+                title="Registered at Infomaniak"
+                className="hidden rounded border border-subtle bg-inset px-1 py-0.2 font-mono text-[9px] text-ink-muted sm:inline"
+              >
+                IK
+              </span>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: 'daysRemaining',
+        label: 'Renewal',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.daysRemaining ?? 99999,
+        render: (row) => {
+          if (row.daysRemaining === null) {
+            return <span className="font-mono text-[11px] text-ink-muted">—</span>;
+          }
+          const d = row.daysRemaining;
+          const tone =
+            d <= 14
+              ? 'font-semibold text-accent-rose'
+              : d <= 60
+                ? 'font-medium text-accent-amber'
+                : 'text-ink-secondary';
+          return (
+            <span
+              title={
+                row.expiredAt
+                  ? `Expires ${new Date(row.expiredAt).toLocaleDateString('de-CH')}`
+                  : undefined
+              }
+              className={`font-mono text-[11px] tabular-nums ${tone}`}
+            >
+              {d}d
+            </span>
+          );
+        },
+      },
+      {
+        key: 'ssl',
+        label: 'SSL',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) =>
+          row.ssl ? (row.ssl.valid ? (row.ssl.daysRemaining ?? 999) : -1) : 9999,
+        render: (row) => <SslBadge cert={row.ssl} />,
+      },
+      {
+        key: 'requests7d',
+        label: 'Edge 7d',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.cloudflareZone?.requests7d ?? -1,
+        render: (row) => {
+          const cf = row.cloudflareZone;
+          if (!cf) {
+            return <span className="font-mono text-[11px] text-ink-muted">—</span>;
+          }
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5 font-mono text-[11px] tabular-nums">
+              <span className="font-medium text-ink">
+                {formatCompactNumber(cf.requests7d)}
+              </span>
+              <span className="text-[10px] text-ink-muted">
+                ({formatCompactNumber(cf.uniques7d)} uniq)
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        key: 'cacheHitPct',
+        label: 'Cache',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.cacheHitPct ?? -1,
+        render: (row) =>
+          row.cacheHitPct !== null ? (
+            <span className="font-mono text-[11px] text-ink-secondary tabular-nums">
+              {row.cacheHitPct.toFixed(1)}%
+            </span>
+          ) : (
+            <span className="font-mono text-[11px] text-ink-muted">—</span>
+          ),
+      },
+      {
+        key: 'threats7d',
+        label: 'Threats 7d',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.cloudflareZone?.threats7d ?? -1,
+        render: (row) => {
+          const cf = row.cloudflareZone;
+          if (!cf) {
+            return <span className="font-mono text-[11px] text-ink-muted">—</span>;
+          }
+          if (cf.threats7d === 0) {
+            return <span className="font-mono text-[11px] text-ink-muted">0</span>;
+          }
+          return (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-accent-amber tabular-nums">
+              <Shield className="h-2.5 w-2.5" aria-hidden="true" />
+              {formatFullNumber(cf.threats7d)}
+            </span>
+          );
+        },
+      },
+    ],
+    []
+  );
+
   const seoColumns = useMemo<TableColumn<GscPropertyOverview>[]>(
     () => [
       {
@@ -1029,7 +1181,11 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                       <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
                         {isActiveOrigin
                           ? isPrimary
-                            ? 'Active Primary'
+                            ? `Active Primary${
+                                snapshot.cloud.infomaniak.vps
+                                  ? ` · ${snapshot.cloud.infomaniak.vps.name}`
+                                  : ''
+                              }`
                             : 'Failover Active'
                           : snapshot.failover.failover.ok
                             ? `Standby · ${snapshot.failover.failover.latencyMs ?? 0}ms`
@@ -1056,6 +1212,55 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                 </div>
 
                 {nodeMetrics && <HostMetricsBar metrics={nodeMetrics} />}
+
+                {/* Subtle Infomaniak Swiss Backup (VPS) or Cloudflare Tunnel (Mac mini) strip */}
+                {isPrimary && snapshot.cloud.infomaniak.swissBackup && (
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-subtle/60 pt-2 font-mono text-[10px] text-ink-muted">
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <HardDrive className="h-3 w-3 shrink-0 text-accent-emerald" aria-hidden="true" />
+                      <span className="truncate">
+                        Swiss Backup ({snapshot.cloud.infomaniak.swissBackup.name})
+                      </span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-ink-secondary">
+                      {snapshot.cloud.infomaniak.swissBackup.storageUsedBytes !== null &&
+                      snapshot.cloud.infomaniak.swissBackup.storageTotalBytes !== null
+                        ? `${formatGiB(snapshot.cloud.infomaniak.swissBackup.storageUsedBytes)} / ${formatGiB(snapshot.cloud.infomaniak.swissBackup.storageTotalBytes)}`
+                        : 'Active'}
+                    </span>
+                  </div>
+                )}
+
+                {!isPrimary && snapshot.cloud.cloudflare.tunnels.length > 0 && (
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-subtle/60 pt-2 font-mono text-[10px] text-ink-muted">
+                    {(() => {
+                      const tun = snapshot.cloud.cloudflare.tunnels[0];
+                      const healthy = tun.status.toLowerCase() === 'healthy';
+                      return (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <span
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                healthy ? 'bg-emerald-500' : 'bg-rose-500 animate-pulse'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              CF Tunnel · {tun.name}
+                            </span>
+                          </span>
+                          <span
+                            className={`shrink-0 tabular-nums ${
+                              healthy ? 'text-accent-emerald' : 'text-accent-rose'
+                            }`}
+                          >
+                            {healthy ? `${tun.connectionsCount} conns` : tun.status}
+                          </span>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
               </button>
             );
           })}
@@ -1243,7 +1448,70 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         />
       </section>
 
-      {/* SECTION 3 (BELOW OPS): Google Search Console (SEO) */}
+      {/* SECTION 3: Domains & Edge (Infomaniak Renewals + Cloudflare 7d Traffic & WAF) */}
+      {snapshot.cloud.portfolio.length > 0 && (
+        <section
+          id="domains"
+          tabIndex={-1}
+          aria-labelledby="domains-heading"
+          className="scroll-mt-18 overflow-hidden rounded-xl border border-subtle bg-surface focus:outline-none"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <Cloud className="h-4 w-4 text-accent-sky" aria-hidden="true" />
+              <h2
+                id="domains-heading"
+                className="text-sm font-semibold tracking-tight text-ink"
+              >
+                Domains &amp; Edge
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-muted tabular-nums">
+              <span>
+                <strong className="font-medium text-ink">
+                  {snapshot.cloud.portfolio.length}
+                </strong>{' '}
+                domains
+              </span>
+              {snapshot.cloud.cloudflare.zonesCount > 0 && (
+                <>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong className="font-medium text-ink">
+                      {formatCompactNumber(snapshot.cloud.cloudflare.totalRequests7d)}
+                    </strong>{' '}
+                    req (7d)
+                  </span>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>{snapshot.cloud.cloudflare.cacheHitPct7d}% cached</span>
+                  {snapshot.cloud.cloudflare.totalThreats7d > 0 && (
+                    <>
+                      <span aria-hidden="true">&middot;</span>
+                      <span className="text-accent-amber">
+                        {formatFullNumber(snapshot.cloud.cloudflare.totalThreats7d)}{' '}
+                        blocked
+                      </span>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          <SortableTable
+            caption="Infomaniak domain renewals, TLS certificate validity, and Cloudflare 7-day traffic and threats"
+            columns={domainColumns}
+            rows={snapshot.cloud.portfolio}
+            rowKey={(row) => row.domain}
+            defaultSortKey="daysRemaining"
+            defaultSortDirection="ascending"
+            emptyMessage="No domains synced yet."
+          />
+        </section>
+      )}
+
+      {/* SECTION 4 (BELOW OPS): Google Search Console (SEO) */}
       <section
         id="seo"
         tabIndex={-1}
