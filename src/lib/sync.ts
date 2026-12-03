@@ -1,4 +1,4 @@
-import { desc, eq, notInArray } from 'drizzle-orm';
+import { and, desc, eq, isNull, notInArray } from 'drizzle-orm';
 import { getDb, getSqlite } from '@/db';
 import {
   alertStates,
@@ -8,6 +8,8 @@ import {
   gscProperties,
   gscTopKeywords,
   gscTopPages,
+  incidentEvents,
+  sslCertificates,
   syncLogs,
   uptimeMonitors,
 } from '@/db/schema';
@@ -15,9 +17,14 @@ import { fetchCoolifyData, type CoolifyFetchResult } from '@/lib/clients/coolify
 import { fetchGscData, type GscFetchResult } from '@/lib/clients/gsc';
 import { sendNtfyAlert } from '@/lib/clients/ntfy';
 import {
+  extractCheckableHostnames,
+  probeSslCertificatesBatch,
+} from '@/lib/clients/ssl';
+import {
   fetchUptimeRobotData,
   type UptimeFetchResult,
 } from '@/lib/clients/uptimerobot';
+import { collectLocalHostMetrics } from '@/lib/host-metrics';
 
 export type SyncSource = 'gsc' | 'coolify' | 'uptimerobot';
 export type SyncTrigger = 'cron' | 'health_cron' | 'manual' | 'startup';
@@ -270,16 +277,67 @@ function persistUptimeResult(
 
 interface ObservedCheck {
   key: string;
-  source: 'uptime' | 'coolify';
+  source: 'uptime' | 'coolify' | 'ssl' | 'host';
+  severity: 'critical' | 'warning';
   label: string;
   state: 'ok' | 'alert';
   detail: string;
 }
 
+async function syncSslCertificates(force: boolean): Promise<number> {
+  const db = getDb();
+  const existingCerts = db.select().from(sslCertificates).all();
+
+  if (!force && existingCerts.length > 0) {
+    const newestMs = Math.max(
+      ...existingCerts.map((c) => Date.parse(c.checkedAt) || 0)
+    );
+    const sixHoursMs = 6 * 60 * 60 * 1000;
+    if (Date.now() - newestMs < sixHoursMs) {
+      return existingCerts.length;
+    }
+  }
+
+  const resources = db.select().from(coolifyResources).all();
+  const monitors = db.select().from(uptimeMonitors).all();
+  const urls: Array<string | null | undefined> = [
+    'https://pulse.scheuber.dev',
+    ...resources.filter((r) => !r.isMock).map((r) => r.fqdn),
+    ...monitors.filter((m) => !m.isMock).map((m) => m.url),
+  ];
+
+  const hostnames = extractCheckableHostnames(urls);
+  if (hostnames.length === 0) return 0;
+
+  const probes = await probeSslCertificatesBatch(hostnames, 8);
+  const sqlite = getSqlite();
+
+  const tx = sqlite.transaction(() => {
+    db.delete(sslCertificates).run();
+    for (const p of probes) {
+      db.insert(sslCertificates)
+        .values({
+          hostname: p.hostname,
+          valid: p.valid,
+          issuer: p.issuer,
+          validFrom: p.validFrom,
+          validTo: p.validTo,
+          daysRemaining: p.daysRemaining,
+          error: p.error,
+          checkedAt: p.checkedAt,
+        })
+        .run();
+    }
+  });
+  tx();
+
+  return probes.length;
+}
+
 /**
- * Compares live Coolify & UptimeRobot states against previously stored `alert_states`.
- * Fires a single push notification on state transitions (ok -> alert or alert -> ok),
- * avoiding alert fatigue and skipping baseline creation on first sync.
+ * Compares live Coolify, UptimeRobot, SSL, and Host metrics against `alert_states`.
+ * Fires a single push/email notification on state transitions (ok -> alert or alert -> ok),
+ * and records every outage + recovery duration into `incident_events` for MTTR tracking.
  */
 async function evaluateIncidentTransitions(
   checkedSources: SyncSource[]
@@ -299,6 +357,7 @@ async function evaluateIncidentTransitions(
       observed.push({
         key: `uptime:${m.id}`,
         source: 'uptime',
+        severity: m.statusLabel === 'down' ? 'critical' : 'warning',
         label: m.friendlyName,
         state: isAlert ? 'alert' : 'ok',
         detail: isAlert
@@ -315,6 +374,7 @@ async function evaluateIncidentTransitions(
       observed.push({
         key: `coolify:instance:${inst.name}`,
         source: 'coolify',
+        severity: 'critical',
         label: `Coolify ${inst.name}`,
         state: inst.reachable ? 'ok' : 'alert',
         detail: inst.reachable
@@ -333,6 +393,7 @@ async function evaluateIncidentTransitions(
       observed.push({
         key: `coolify:resource:${res.id}`,
         source: 'coolify',
+        severity: res.status === 'degraded' ? 'critical' : 'warning',
         label: `${res.name} (${res.instanceName})`,
         state: isAlert ? 'alert' : 'ok',
         detail: isAlert
@@ -342,12 +403,62 @@ async function evaluateIncidentTransitions(
     }
   }
 
+  // Evaluate SSL certificate expiry (alert when invalid or <= 14 days remaining)
+  const certs = db.select().from(sslCertificates).all();
+  for (const cert of certs) {
+    const expiringSoon =
+      cert.daysRemaining !== null && cert.daysRemaining <= 14;
+    const isAlert = !cert.valid || expiringSoon;
+    const isCritical =
+      !cert.valid || (cert.daysRemaining !== null && cert.daysRemaining <= 3);
+    observed.push({
+      key: `ssl:${cert.hostname}`,
+      source: 'ssl',
+      severity: isCritical ? 'critical' : 'warning',
+      label: `SSL ${cert.hostname}`,
+      state: isAlert ? 'alert' : 'ok',
+      detail: isAlert
+        ? cert.valid && cert.daysRemaining !== null
+          ? `TLS certificate for ${cert.hostname} expires in ${cert.daysRemaining}d (${cert.issuer ?? 'unknown issuer'})`
+          : `TLS certificate error for ${cert.hostname}: ${cert.error ?? 'invalid'}`
+        : `TLS certificate for ${cert.hostname} is valid (${cert.daysRemaining ?? '?'}d left)`,
+    });
+  }
+
+  // Evaluate local host resource pressure (RAM >= 90% or Disk >= 90%)
+  const host = collectLocalHostMetrics();
+  observed.push({
+    key: `host:mem:${host.nodeName}`,
+    source: 'host',
+    severity: host.memUsedPct >= 95 ? 'critical' : 'warning',
+    label: `RAM ${host.nodeName}`,
+    state: host.memUsedPct >= 90 ? 'alert' : 'ok',
+    detail:
+      host.memUsedPct >= 90
+        ? `High memory usage on ${host.nodeName}: ${host.memUsedPct}% used`
+        : `Memory usage on ${host.nodeName} normalized (${host.memUsedPct}%)`,
+  });
+  if (host.diskUsedPct !== null) {
+    observed.push({
+      key: `host:disk:${host.nodeName}`,
+      source: 'host',
+      severity: host.diskUsedPct >= 95 ? 'critical' : 'warning',
+      label: `Disk ${host.nodeName}`,
+      state: host.diskUsedPct >= 90 ? 'alert' : 'ok',
+      detail:
+        host.diskUsedPct >= 90
+          ? `High disk usage on ${host.nodeName}: ${host.diskUsedPct}% used`
+          : `Disk usage on ${host.nodeName} normalized (${host.diskUsedPct}%)`,
+    });
+  }
+
   if (observed.length === 0) return;
 
   const existing = db.select().from(alertStates).all();
   const existingMap = new Map(existing.map((row) => [row.key, row]));
   const isInitialSeed = existing.length === 0;
-  const now = new Date().toISOString();
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
 
   const newAlerts: ObservedCheck[] = [];
   const recoveries: ObservedCheck[] = [];
@@ -359,8 +470,40 @@ async function evaluateIncidentTransitions(
     if (!isInitialSeed && transitioned) {
       if (item.state === 'alert') {
         newAlerts.push(item);
+        // Record open incident event
+        db.insert(incidentEvents)
+          .values({
+            incidentKey: item.key,
+            source: item.source,
+            label: item.label,
+            severity: item.severity,
+            detail: item.detail,
+            startedAt: now,
+            resolvedAt: null,
+            durationSec: null,
+          })
+          .run();
       } else {
         recoveries.push(item);
+        // Close matching open incident event(s) and calculate MTTR duration
+        const openRows = db
+          .select()
+          .from(incidentEvents)
+          .where(
+            and(
+              eq(incidentEvents.incidentKey, item.key),
+              isNull(incidentEvents.resolvedAt)
+            )
+          )
+          .all();
+        for (const openRow of openRows) {
+          const startedMs = Date.parse(openRow.startedAt) || nowMs;
+          const durationSec = Math.max(0, Math.round((nowMs - startedMs) / 1000));
+          db.update(incidentEvents)
+            .set({ resolvedAt: now, durationSec })
+            .where(eq(incidentEvents.id, openRow.id))
+            .run();
+        }
       }
     }
 
@@ -387,16 +530,30 @@ async function evaluateIncidentTransitions(
       .run();
   }
 
+  // Keep latest 100 incident history rows
+  const keepIncidents = db
+    .select({ id: incidentEvents.id })
+    .from(incidentEvents)
+    .orderBy(desc(incidentEvents.id))
+    .limit(100)
+    .all();
+  if (keepIncidents.length === 100) {
+    db.delete(incidentEvents)
+      .where(notInArray(incidentEvents.id, keepIncidents.map((r) => r.id)))
+      .run();
+  }
+
   if (newAlerts.length > 0) {
+    const hasCritical = newAlerts.some((a) => a.severity === 'critical');
     await sendNtfyAlert({
       title:
         newAlerts.length === 1
           ? `Incident: ${newAlerts[0].label}`
           : `${newAlerts.length} Incidents Detected`,
       message: newAlerts.map((a) => `• ${a.detail}`).join('\n'),
-      priority: newAlerts.some((a) => a.source === 'uptime') ? 'urgent' : 'high',
+      priority: hasCritical ? 'urgent' : 'high',
       tags: ['rotating_light', 'warning'],
-      severity: 'critical',
+      severity: hasCritical ? 'critical' : 'warning',
     });
   }
 
@@ -550,7 +707,16 @@ async function executeSync(
     finishedAt
   );
 
-  // Evaluate state transitions for live Coolify & UptimeRobot incidents
+  // Refresh TLS/SSL certificate expiry checks (always on manual/daily/startup; every 6h on health_cron)
+  if (sources.includes('coolify') || sources.includes('uptimerobot')) {
+    try {
+      await syncSslCertificates(trigger !== 'health_cron');
+    } catch (err) {
+      console.error('[sync:ssl] Certificate check failed:', err);
+    }
+  }
+
+  // Evaluate state transitions for live Coolify, UptimeRobot, SSL & Host incidents
   try {
     await evaluateIncidentTransitions(sources);
   } catch (err) {

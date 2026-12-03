@@ -143,18 +143,52 @@ export const uptimeMonitors = sqliteTable('uptime_monitors', {
 });
 
 // ---------------------------------------------------------------------------
-// Incident Alert State Tracking (Deduplicated transition alerts)
+// Module 4: TLS / SSL Certificate Expiry Monitor
+// ---------------------------------------------------------------------------
+
+export const sslCertificates = sqliteTable('ssl_certificates', {
+  hostname: text('hostname').primaryKey(),
+  valid: integer('valid', { mode: 'boolean' }).notNull().default(true),
+  issuer: text('issuer'),
+  validFrom: text('valid_from'),
+  validTo: text('valid_to'),
+  daysRemaining: integer('days_remaining'),
+  error: text('error'),
+  checkedAt: text('checked_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// Incident Alert State Tracking & Historical Timeline (MTTR)
 // ---------------------------------------------------------------------------
 
 export const alertStates = sqliteTable('alert_states', {
-  key: text('key').primaryKey(), // e.g. 'uptime:12345', 'coolify:instance:Cloud VPS', 'coolify:resource:...'
-  source: text('source').notNull(), // 'uptime' | 'coolify'
+  key: text('key').primaryKey(), // e.g. 'uptime:12345', 'coolify:instance:Cloud VPS', 'ssl:invoicy.ch'
+  source: text('source').notNull(), // 'uptime' | 'coolify' | 'ssl' | 'host'
   label: text('label').notNull(),
   state: text('state').notNull(), // 'ok' | 'alert'
   detail: text('detail').notNull(),
   lastChangedAt: text('last_changed_at').notNull(),
   lastNotifiedAt: text('last_notified_at'),
 });
+
+export const incidentEvents = sqliteTable(
+  'incident_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    incidentKey: text('incident_key').notNull(),
+    source: text('source').notNull(), // 'uptime' | 'coolify' | 'ssl' | 'host'
+    label: text('label').notNull(),
+    severity: text('severity').notNull().default('critical'), // 'critical' | 'warning'
+    detail: text('detail').notNull(),
+    startedAt: text('started_at').notNull(),
+    resolvedAt: text('resolved_at'),
+    durationSec: integer('duration_sec'),
+  },
+  (table) => [
+    index('incident_events_started_idx').on(table.startedAt),
+    index('incident_events_key_open_idx').on(table.incidentKey, table.resolvedAt),
+  ]
+);
 
 // ---------------------------------------------------------------------------
 // Sync Logs
@@ -182,4 +216,6 @@ export type GscTopPageRow = typeof gscTopPages.$inferSelect;
 export type CoolifyInstanceRow = typeof coolifyInstances.$inferSelect;
 export type CoolifyResourceRow = typeof coolifyResources.$inferSelect;
 export type UptimeMonitorRow = typeof uptimeMonitors.$inferSelect;
+export type SslCertificateRow = typeof sslCertificates.$inferSelect;
+export type IncidentEventRow = typeof incidentEvents.$inferSelect;
 export type SyncLogRow = typeof syncLogs.$inferSelect;

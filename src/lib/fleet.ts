@@ -1,3 +1,4 @@
+import type { SslCertificateRow } from '@/db/schema';
 import type { FailoverStatusSummary } from '@/lib/failover';
 import type {
   CoolifyInstanceGroup,
@@ -35,6 +36,7 @@ export interface FleetProject {
   overallStatus: 'running' | 'restarting' | 'degraded' | 'stopped' | 'unknown';
   hasNoHealthcheck: boolean;
   uptime: UptimeMonitorView | null;
+  ssl: SslCertificateRow | null;
   seoProperty: GscPropertyOverview | null;
   isDefaultCritical: boolean;
 }
@@ -109,9 +111,18 @@ export function buildUnifiedFleet(params: {
   groups: CoolifyInstanceGroup[];
   monitors: UptimeMonitorView[];
   seoProperties: GscPropertyOverview[];
+  sslCertificates?: SslCertificateRow[];
   failover: FailoverStatusSummary;
 }): FleetProject[] {
-  const { groups, monitors, seoProperties, failover } = params;
+  const { groups, monitors, seoProperties, sslCertificates = [], failover } = params;
+
+  const sslByHost = new Map<string, SslCertificateRow>();
+  for (const cert of sslCertificates) {
+    const normalized = cert.hostname.replace(/^www\./i, '').toLowerCase();
+    if (!sslByHost.has(normalized)) {
+      sslByHost.set(normalized, cert);
+    }
+  }
 
   const uptimeByHost = new Map<string, UptimeMonitorView>();
   for (const mon of monitors) {
@@ -245,6 +256,7 @@ export function buildUnifiedFleet(params: {
     );
 
     const matchedUptime = hostname ? (uptimeByHost.get(hostname) ?? null) : null;
+    const matchedSsl = hostname ? (sslByHost.get(hostname) ?? null) : null;
     const matchedSeo = hostname ? (seoByHost.get(hostname) ?? null) : null;
     const isDefaultCritical = DEFAULT_CRITICAL_PATTERNS.some((rx) =>
       rx.test(entry.displayName)
@@ -263,6 +275,7 @@ export function buildUnifiedFleet(params: {
       overallStatus: worstStatus,
       hasNoHealthcheck,
       uptime: matchedUptime,
+      ssl: matchedSsl,
       seoProperty: matchedSeo,
       isDefaultCritical,
     });

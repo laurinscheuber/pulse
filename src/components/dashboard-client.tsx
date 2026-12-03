@@ -6,10 +6,12 @@ import {
   Activity,
   ChevronDown,
   ChevronRight,
+  Clock,
   ExternalLink,
   Globe,
   Info,
   Layers,
+  Lock,
   Search,
   Server,
   ShieldAlert,
@@ -19,6 +21,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import type { SslCertificateRow } from '@/db/schema';
+import type { HostMetricsSnapshot } from '@/lib/host-metrics';
 import type {
   DashboardSnapshot,
   GscPropertyOverview,
@@ -172,6 +176,111 @@ function uptimeTone(pct: number): string {
   return 'text-accent-rose';
 }
 
+function formatGiB(bytes: number): string {
+  return `${(bytes / 1024 ** 3).toFixed(1)}G`;
+}
+
+function formatDurationCompact(sec: number | null): string {
+  if (sec === null || sec < 0) return 'ongoing';
+  if (sec < 60) return `${sec}s`;
+  const mins = Math.floor(sec / 60);
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return remMins > 0 ? `${hrs}h ${remMins}m` : `${hrs}h`;
+}
+
+function metricBarColor(pct: number): string {
+  if (pct >= 90) return 'bg-rose-500';
+  if (pct >= 75) return 'bg-amber-500';
+  return 'bg-emerald-500';
+}
+
+function HostMetricsBar({ metrics }: { metrics: HostMetricsSnapshot }) {
+  const rows: Array<{ label: string; pct: number; detail: string }> = [
+    {
+      label: 'CPU',
+      pct: metrics.cpuLoadPct,
+      detail: `${metrics.load1m.toFixed(2)} / ${metrics.cpus}c`,
+    },
+    {
+      label: 'RAM',
+      pct: metrics.memUsedPct,
+      detail: `${formatGiB(metrics.memUsedBytes)} / ${formatGiB(metrics.memTotalBytes)}`,
+    },
+  ];
+  if (
+    metrics.diskUsedPct !== null &&
+    metrics.diskUsedBytes !== null &&
+    metrics.diskTotalBytes !== null
+  ) {
+    rows.push({
+      label: 'Disk',
+      pct: metrics.diskUsedPct,
+      detail: `${formatGiB(metrics.diskUsedBytes)} / ${formatGiB(metrics.diskTotalBytes)}`,
+    });
+  }
+
+  return (
+    <div className="mt-2.5 grid grid-cols-3 gap-2.5 border-t border-subtle/80 pt-2.5">
+      {rows.map((r) => (
+        <div key={r.label} title={`${r.label}: ${r.detail}`}>
+          <div className="flex items-baseline justify-between font-mono text-[10px] tabular-nums">
+            <span className="text-ink-muted">{r.label}</span>
+            <span
+              className={
+                r.pct >= 90
+                  ? 'font-medium text-accent-rose'
+                  : r.pct >= 75
+                    ? 'font-medium text-accent-amber'
+                    : 'text-ink-secondary'
+              }
+            >
+              {Math.round(r.pct)}%
+            </span>
+          </div>
+          <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-inset">
+            <div
+              className={`h-full rounded-full ${metricBarColor(r.pct)}`}
+              style={{ width: `${Math.min(100, Math.max(2, r.pct))}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SslBadge({ cert }: { cert: SslCertificateRow | null }) {
+  if (!cert) {
+    return <span className="font-mono text-[11px] text-ink-muted">—</span>;
+  }
+  if (!cert.valid || (cert.daysRemaining !== null && cert.daysRemaining < 0)) {
+    return (
+      <span
+        title={cert.error ?? 'Certificate invalid or expired'}
+        className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-accent-rose"
+      >
+        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+        Invalid
+      </span>
+    );
+  }
+  const days = cert.daysRemaining ?? 0;
+  const expiring = days <= 14;
+  return (
+    <span
+      title={`${cert.issuer ?? 'TLS'} · Valid until ${cert.validTo ? new Date(cert.validTo).toLocaleDateString('de-CH') : 'unknown'}`}
+      className={`inline-flex items-center gap-1 font-mono text-[11px] tabular-nums ${
+        expiring ? 'font-medium text-accent-amber' : 'text-accent-emerald'
+      }`}
+    >
+      <Lock className="h-3 w-3 opacity-80" aria-hidden="true" />
+      {days}d
+    </span>
+  );
+}
+
 export function DashboardClient({ snapshot }: DashboardClientProps) {
   const [dismissedMockNotice, setDismissedMockNotice] = useState(false);
   const [fleetFilter, setFleetFilter] = useState<FleetFilter>('critical');
@@ -194,12 +303,14 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         groups: snapshot.coolify.groups,
         monitors: snapshot.uptime.monitors,
         seoProperties: snapshot.seo.properties,
+        sslCertificates: snapshot.ssl.certificates,
         failover: snapshot.failover,
       }),
     [
       snapshot.coolify.groups,
       snapshot.uptime.monitors,
       snapshot.seo.properties,
+      snapshot.ssl.certificates,
       snapshot.failover,
     ]
   );
@@ -441,6 +552,16 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
             rawStatus={row.hosts.map((h) => `${h.instanceName}: ${h.rawStatus}`).join(' | ')}
           />
         ),
+      },
+      {
+        key: 'ssl',
+        label: 'SSL',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) =>
+          row.ssl ? (row.ssl.valid ? (row.ssl.daysRemaining ?? 999) : -1) : 9999,
+        render: (row) => <SslBadge cert={row.ssl} />,
       },
       {
         key: 'uptime',
@@ -748,6 +869,20 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
     [seoPeriod]
   );
 
+  const criticalReadiness = useMemo(() => {
+    const critApps = fleet.filter(
+      (item) => isCriticalProject(item) && item.resourceType === 'application'
+    );
+    const total = critApps.length;
+    return {
+      total,
+      dualNode: critApps.filter((i) => i.isDualNode).length,
+      monitored: critApps.filter((i) => Boolean(i.uptime)).length,
+      healthchecked: critApps.filter((i) => !i.hasNoHealthcheck).length,
+      sslValid: critApps.filter((i) => Boolean(i.ssl?.valid)).length,
+    };
+  }, [fleet, isCriticalProject]);
+
   return (
     <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 sm:px-6">
       {/* Compact Top Health & Failover Strip */}
@@ -763,6 +898,11 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
           snapshot.coolify.groups.filter((g) => g.instance.reachable).length
         }
         totalNodes={snapshot.coolify.groups.length}
+        sslValid={snapshot.ssl.validCount}
+        sslTotal={snapshot.ssl.certificates.length}
+        sslHasIssues={
+          snapshot.ssl.invalidCount > 0 || snapshot.ssl.expiringSoonCount > 0
+        }
       />
 
       {/* Active Incidents Banner (only rendered when something is actually wrong) */}
@@ -846,6 +986,9 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
             const isActiveOrigin =
               (isPrimary && snapshot.failover.mode !== 'failover_active') ||
               (!isPrimary && snapshot.failover.mode === 'failover_active');
+            const nodeMetrics = isPrimary
+              ? snapshot.hostMetrics.primary
+              : snapshot.hostMetrics.failover;
 
             return (
               <button
@@ -857,58 +1000,62 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                     prev === filterKey ? 'critical' : filterKey
                   )
                 }
-                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                className={`rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                   isSelected
                     ? 'border-accent-sky/70 bg-surface ring-1 ring-accent-sky/30'
                     : 'border-subtle bg-surface hover:border-strong'
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
-                      allUp
-                        ? 'border-emerald-500/25 bg-emerald-500/10 text-accent-emerald'
-                        : 'border-rose-500/30 bg-rose-500/10 text-accent-rose'
-                    }`}
-                  >
-                    <Server className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-ink">
-                        {group.instance.name}
-                      </span>
-                      <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
-                        {group.instance.role}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                        allUp
+                          ? 'border-emerald-500/25 bg-emerald-500/10 text-accent-emerald'
+                          : 'border-rose-500/30 bg-rose-500/10 text-accent-rose'
+                      }`}
+                    >
+                      <Server className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-ink">
+                          {group.instance.name}
+                        </span>
+                        <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
+                          {group.instance.role}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                        {isActiveOrigin
+                          ? isPrimary
+                            ? 'Active Primary'
+                            : 'Failover Active'
+                          : snapshot.failover.failover.ok
+                            ? `Standby · ${snapshot.failover.failover.latencyMs ?? 0}ms`
+                            : 'Standby Offline'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right font-mono tabular-nums">
+                    <div className="text-sm font-semibold text-ink">
+                      {runningCount}
+                      <span className="font-normal text-ink-muted">
+                        /{group.resources.length}
                       </span>
                     </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
-                      {isActiveOrigin
-                        ? isPrimary
-                          ? 'Active Primary'
-                          : 'Failover Active'
-                        : snapshot.failover.failover.ok
-                          ? `Standby · ${snapshot.failover.failover.latencyMs ?? 0}ms`
-                          : 'Standby Offline'}
-                    </p>
+                    <div
+                      className={`text-[10px] ${
+                        allUp ? 'text-accent-emerald' : 'text-accent-rose'
+                      }`}
+                    >
+                      {allUp ? 'All healthy' : 'Check issues'}
+                    </div>
                   </div>
                 </div>
 
-                <div className="shrink-0 text-right font-mono tabular-nums">
-                  <div className="text-sm font-semibold text-ink">
-                    {runningCount}
-                    <span className="font-normal text-ink-muted">
-                      /{group.resources.length}
-                    </span>
-                  </div>
-                  <div
-                    className={`text-[10px] ${
-                      allUp ? 'text-accent-emerald' : 'text-accent-rose'
-                    }`}
-                  >
-                    {allUp ? 'All healthy' : 'Check issues'}
-                  </div>
-                </div>
+                {nodeMetrics && <HostMetricsBar metrics={nodeMetrics} />}
               </button>
             );
           })}
@@ -983,6 +1130,62 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
               </div>
             </div>
           </div>
+
+          {fleetFilter === 'critical' && criticalReadiness.total > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-subtle bg-elevated/45 px-4 py-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                Readiness
+              </span>
+              <span>
+                HA Failover{' '}
+                <strong
+                  className={
+                    criticalReadiness.dualNode === criticalReadiness.total
+                      ? 'text-accent-emerald'
+                      : 'text-ink'
+                  }
+                >
+                  {criticalReadiness.dualNode}/{criticalReadiness.total}
+                </strong>
+              </span>
+              <span>
+                UptimeRobot{' '}
+                <strong
+                  className={
+                    criticalReadiness.monitored === criticalReadiness.total
+                      ? 'text-accent-emerald'
+                      : 'text-accent-amber'
+                  }
+                >
+                  {criticalReadiness.monitored}/{criticalReadiness.total}
+                </strong>
+              </span>
+              <span>
+                Healthcheck{' '}
+                <strong
+                  className={
+                    criticalReadiness.healthchecked === criticalReadiness.total
+                      ? 'text-accent-emerald'
+                      : 'text-accent-amber'
+                  }
+                >
+                  {criticalReadiness.healthchecked}/{criticalReadiness.total}
+                </strong>
+              </span>
+              <span>
+                SSL{' '}
+                <strong
+                  className={
+                    criticalReadiness.sslValid === criticalReadiness.total
+                      ? 'text-accent-emerald'
+                      : 'text-ink'
+                  }
+                >
+                  {criticalReadiness.sslValid}/{criticalReadiness.total}
+                </strong>
+              </span>
+            </div>
+          )}
 
           <SortableTable
             caption="Projects hosted across Cloud VPS and Mac mini with active origin, container health, and uptime"
@@ -1108,59 +1311,124 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         />
       </section>
 
-      {/* Quiet Collapsible Sync & Activity Log (Native <details>, closed by default) */}
-      <details className="group rounded-xl border border-subtle bg-surface">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-          <span className="inline-flex items-center gap-2">
-            <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="font-medium text-ink-secondary">Sync &amp; Activity Log</span>
-            <span className="font-mono text-[11px]">
-              &middot; Last sync {formatRelativeTime(snapshot.lastSyncAt)}
+      {/* Quiet Collapsible Footer Drawers: Incident History (MTTR) & Sync Log */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <details className="group rounded-xl border border-subtle bg-surface">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span className="inline-flex items-center gap-2">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="font-medium text-ink-secondary">
+                Incident History
+              </span>
+              <span className="font-mono text-[11px] tabular-nums">
+                &middot; {snapshot.incidentHistory.last30dCount} (30d)
+                {snapshot.incidentHistory.avgMttrSec !== null
+                  ? ` · MTTR ${formatDurationCompact(snapshot.incidentHistory.avgMttrSec)}`
+                  : ''}
+              </span>
             </span>
-          </span>
-          <ChevronDown
-            className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
+            <ChevronDown
+              className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
 
-        <div className="divide-y divide-subtle border-t border-subtle font-mono text-[11px]">
-          {snapshot.recentLogs.length === 0 ? (
-            <p className="px-4 py-4 text-ink-muted">No sync runs recorded yet.</p>
-          ) : (
-            snapshot.recentLogs.slice(0, 8).map((log) => (
-              <div
-                key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      log.status === 'success'
-                        ? 'bg-emerald-500'
-                        : log.status === 'partial'
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="text-ink-secondary">{log.trigger}</span>
-                  <span className="text-ink-muted">{log.status}</span>
-                  {log.message && (
-                    <span className="max-w-[460px] truncate text-ink-muted">
-                      — {log.message}
+          <div className="divide-y divide-subtle border-t border-subtle font-mono text-[11px]">
+            {snapshot.incidentHistory.events.length === 0 ? (
+              <p className="px-4 py-4 text-ink-muted">
+                No outages recorded yet. Transitions (Up/Down, SSL, Host pressure) appear here automatically.
+              </p>
+            ) : (
+              snapshot.incidentHistory.events.slice(0, 10).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        ev.resolvedAt
+                          ? 'bg-emerald-500'
+                          : ev.severity === 'critical'
+                            ? 'bg-rose-500 animate-pulse'
+                            : 'bg-amber-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate font-medium text-ink-secondary">
+                      {ev.label}
                     </span>
-                  )}
+                    <span className="hidden truncate text-ink-muted sm:inline">
+                      — {ev.detail}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-ink-muted tabular-nums">
+                    {ev.resolvedAt
+                      ? `Resolved (${formatDurationCompact(ev.durationSec)})`
+                      : 'Open'}{' '}
+                    &middot; {formatRelativeTime(ev.startedAt)}
+                  </span>
                 </div>
-                <span className="text-ink-muted tabular-nums">
-                  {log.durationMs !== null ? `${log.durationMs}ms · ` : ''}
-                  {formatRelativeTime(log.finishedAt ?? log.startedAt)}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      </details>
+              ))
+            )}
+          </div>
+        </details>
+
+        <details className="group rounded-xl border border-subtle bg-surface">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span className="inline-flex items-center gap-2">
+              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="font-medium text-ink-secondary">
+                Sync &amp; Activity Log
+              </span>
+              <span className="font-mono text-[11px]">
+                &middot; Last sync {formatRelativeTime(snapshot.lastSyncAt)}
+              </span>
+            </span>
+            <ChevronDown
+              className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+
+          <div className="divide-y divide-subtle border-t border-subtle font-mono text-[11px]">
+            {snapshot.recentLogs.length === 0 ? (
+              <p className="px-4 py-4 text-ink-muted">No sync runs recorded yet.</p>
+            ) : (
+              snapshot.recentLogs.slice(0, 8).map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        log.status === 'success'
+                          ? 'bg-emerald-500'
+                          : log.status === 'partial'
+                            ? 'bg-amber-500'
+                            : 'bg-rose-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="text-ink-secondary">{log.trigger}</span>
+                    <span className="text-ink-muted">{log.status}</span>
+                    {log.message && (
+                      <span className="max-w-[320px] truncate text-ink-muted">
+                        — {log.message}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-ink-muted tabular-nums">
+                    {log.durationMs !== null ? `${log.durationMs}ms · ` : ''}
+                    {formatRelativeTime(log.finishedAt ?? log.startedAt)}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </details>
+      </div>
     </main>
   );
 }

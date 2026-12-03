@@ -14,6 +14,9 @@ interface HealthHeroProps {
   totalWorkloads: number;
   reachableNodes: number;
   totalNodes: number;
+  sslValid: number;
+  sslTotal: number;
+  sslHasIssues: boolean;
 }
 
 export function HealthHero({
@@ -26,6 +29,9 @@ export function HealthHero({
   totalWorkloads,
   reachableNodes,
   totalNodes,
+  sslValid,
+  sslTotal,
+  sslHasIssues,
 }: HealthHeroProps) {
   const radius = 19;
   const circumference = 2 * Math.PI * radius;
@@ -159,6 +165,21 @@ export function HealthHero({
                 </strong>{' '}
                 servers
               </span>
+              {sslTotal > 0 && (
+                <>
+                  <span aria-hidden="true">&middot;</span>
+                  <span>
+                    <strong
+                      className={`font-medium ${
+                        sslHasIssues ? 'text-accent-amber' : 'text-accent-emerald'
+                      }`}
+                    >
+                      {sslValid}/{sslTotal}
+                    </strong>{' '}
+                    SSL
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

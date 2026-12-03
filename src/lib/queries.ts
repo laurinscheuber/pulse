@@ -7,6 +7,8 @@ import {
   gscProperties,
   gscTopKeywords,
   gscTopPages,
+  incidentEvents,
+  sslCertificates,
   syncLogs,
   uptimeMonitors,
   type CoolifyInstanceRow,
@@ -14,6 +16,8 @@ import {
   type GscDailyMetricRow,
   type GscTopKeywordRow,
   type GscTopPageRow,
+  type IncidentEventRow,
+  type SslCertificateRow,
   type SyncLogRow,
 } from '@/db/schema';
 import {
@@ -24,6 +28,10 @@ import {
   getFailoverStatus,
   type FailoverStatusSummary,
 } from '@/lib/failover';
+import {
+  getClusterHostMetrics,
+  type ClusterHostMetrics,
+} from '@/lib/host-metrics';
 import type { ResponseTimePoint } from '@/lib/clients/uptimerobot';
 import { formatDeltaPercent } from '@/lib/format';
 import { runFullSync } from '@/lib/sync';
@@ -86,11 +94,25 @@ export interface UptimeMonitorView {
 
 export interface ActiveIncident {
   id: string;
-  source: 'uptime' | 'coolify';
+  source: 'uptime' | 'coolify' | 'ssl' | 'host';
   severity: 'critical' | 'warning';
   title: string;
   detail: string;
   href: string;
+}
+
+export interface IncidentHistorySummary {
+  events: IncidentEventRow[];
+  last30dCount: number;
+  resolvedCount: number;
+  avgMttrSec: number | null;
+}
+
+export interface SslSummary {
+  certificates: SslCertificateRow[];
+  validCount: number;
+  expiringSoonCount: number;
+  invalidCount: number;
 }
 
 export interface HealthScoreSummary {
@@ -110,6 +132,9 @@ export interface DashboardSnapshot {
   alertChannels: AlertChannelConfig;
   failover: FailoverStatusSummary;
   health: HealthScoreSummary;
+  hostMetrics: ClusterHostMetrics;
+  ssl: SslSummary;
+  incidentHistory: IncidentHistorySummary;
   mockModules: {
     gsc: boolean;
     coolify: boolean;
@@ -459,10 +484,99 @@ export async function getDashboardSnapshot(options?: {
         )
       : null;
 
-  // Probe failover peer health & compute overall System Health Score (0..100)
-  const failover = await getFailoverStatus({
-    workerFailoverActive: options?.workerFailoverActive,
-  });
+  // Probe failover peer health & cluster CPU/RAM/Disk metrics in parallel
+  const [failover, hostMetrics] = await Promise.all([
+    getFailoverStatus({
+      workerFailoverActive: options?.workerFailoverActive,
+    }),
+    getClusterHostMetrics(),
+  ]);
+
+  // Read SSL certificates & incident history
+  const sslRows = db
+    .select()
+    .from(sslCertificates)
+    .orderBy(asc(sslCertificates.daysRemaining))
+    .all();
+
+  let sslValidCount = 0;
+  let sslExpiringSoonCount = 0;
+  let sslInvalidCount = 0;
+  for (const cert of sslRows) {
+    if (!cert.valid || (cert.daysRemaining !== null && cert.daysRemaining < 0)) {
+      sslInvalidCount += 1;
+      incidents.push({
+        id: `ssl:${cert.hostname}`,
+        source: 'ssl',
+        severity: 'critical',
+        title: `SSL ${cert.hostname}`,
+        detail: cert.error ?? 'Certificate invalid or expired',
+        href: '#fleet',
+      });
+    } else if (cert.daysRemaining !== null && cert.daysRemaining <= 14) {
+      sslExpiringSoonCount += 1;
+      incidents.push({
+        id: `ssl:${cert.hostname}`,
+        source: 'ssl',
+        severity: cert.daysRemaining <= 3 ? 'critical' : 'warning',
+        title: `SSL ${cert.hostname}`,
+        detail: `Expires in ${cert.daysRemaining}d`,
+        href: '#fleet',
+      });
+    } else {
+      sslValidCount += 1;
+    }
+  }
+
+  // Flag severe host resource pressure (> 90% RAM or Disk)
+  for (const [label, host] of [
+    ['Cloud VPS', hostMetrics.primary],
+    ['Mac mini', hostMetrics.failover],
+  ] as const) {
+    if (!host) continue;
+    if (host.memUsedPct >= 90) {
+      incidents.push({
+        id: `host:mem:${host.nodeName}`,
+        source: 'host',
+        severity: host.memUsedPct >= 95 ? 'critical' : 'warning',
+        title: `${label} RAM ${host.memUsedPct}%`,
+        detail: `Memory pressure on ${host.nodeName}`,
+        href: '#fleet',
+      });
+    }
+    if (host.diskUsedPct !== null && host.diskUsedPct >= 90) {
+      incidents.push({
+        id: `host:disk:${host.nodeName}`,
+        source: 'host',
+        severity: host.diskUsedPct >= 95 ? 'critical' : 'warning',
+        title: `${label} Disk ${host.diskUsedPct}%`,
+        detail: `Low disk space on ${host.nodeName}`,
+        href: '#fleet',
+      });
+    }
+  }
+
+  const historyEvents = db
+    .select()
+    .from(incidentEvents)
+    .orderBy(desc(incidentEvents.id))
+    .limit(20)
+    .all();
+
+  const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const recent30dEvents = historyEvents.filter(
+    (e) => (Date.parse(e.startedAt) || 0) >= thirtyDaysAgoMs
+  );
+  const resolvedWithDuration = recent30dEvents.filter(
+    (e) => e.resolvedAt !== null && typeof e.durationSec === 'number'
+  );
+  const avgMttrSec =
+    resolvedWithDuration.length > 0
+      ? Math.round(
+          resolvedWithDuration.reduce((acc, e) => acc + (e.durationSec ?? 0), 0) /
+            resolvedWithDuration.length
+        )
+      : null;
 
   // 1. Uptime score (0..50)
   const activeMonitors = monitorViews.filter((m) => m.statusLabel !== 'paused');
@@ -541,6 +655,19 @@ export async function getDashboardSnapshot(options?: {
     alertChannels: getAlertChannelsConfig(),
     failover,
     health,
+    hostMetrics,
+    ssl: {
+      certificates: sslRows,
+      validCount: sslValidCount,
+      expiringSoonCount: sslExpiringSoonCount,
+      invalidCount: sslInvalidCount,
+    },
+    incidentHistory: {
+      events: historyEvents,
+      last30dCount: recent30dEvents.length,
+      resolvedCount: resolvedWithDuration.length,
+      avgMttrSec,
+    },
     mockModules: {
       gsc: propertyOverviews.some((p) => p.isMock),
       coolify: instances.some((i) => i.isMock),

@@ -17,6 +17,7 @@ export default async function HomePage() {
     groups: snapshot.coolify.groups,
     monitors: snapshot.uptime.monitors,
     seoProperties: snapshot.seo.properties,
+    sslCertificates: snapshot.ssl.certificates,
     failover: snapshot.failover,
   });
 

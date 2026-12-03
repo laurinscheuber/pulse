@@ -96,6 +96,17 @@ CREATE TABLE IF NOT EXISTS uptime_monitors (
   synced_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS ssl_certificates (
+  hostname TEXT PRIMARY KEY NOT NULL,
+  valid INTEGER NOT NULL DEFAULT 1,
+  issuer TEXT,
+  valid_from TEXT,
+  valid_to TEXT,
+  days_remaining INTEGER,
+  error TEXT,
+  checked_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS alert_states (
   key TEXT PRIMARY KEY NOT NULL,
   source TEXT NOT NULL,
@@ -105,6 +116,20 @@ CREATE TABLE IF NOT EXISTS alert_states (
   last_changed_at TEXT NOT NULL,
   last_notified_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS incident_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  incident_key TEXT NOT NULL,
+  source TEXT NOT NULL,
+  label TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'critical',
+  detail TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  resolved_at TEXT,
+  duration_sec INTEGER
+);
+CREATE INDEX IF NOT EXISTS incident_events_started_idx ON incident_events(started_at);
+CREATE INDEX IF NOT EXISTS incident_events_key_open_idx ON incident_events(incident_key, resolved_at);
 
 CREATE TABLE IF NOT EXISTS sync_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

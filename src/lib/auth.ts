@@ -116,6 +116,27 @@ export async function verifySessionToken(
   return constantTimeEqual(providedSig, expectedSig);
 }
 
+const PEER_METRICS_PAYLOAD = 'pulse-peer-metrics:v1';
+
+export async function createPeerMetricsToken(): Promise<string | null> {
+  const secret = getSigningSecret();
+  if (!secret) return null;
+  const sig = await hmacSha256(PEER_METRICS_PAYLOAD, secret);
+  return toBase64Url(sig);
+}
+
+export async function verifyPeerMetricsToken(
+  token: string | undefined | null
+): Promise<boolean> {
+  if (!token) return false;
+  const secret = getSigningSecret();
+  if (!secret) return false;
+  const providedSig = fromBase64Url(token);
+  if (!providedSig) return false;
+  const expectedSig = await hmacSha256(PEER_METRICS_PAYLOAD, secret);
+  return constantTimeEqual(providedSig, expectedSig);
+}
+
 export function resolveCookieSecure(request: Request): boolean {
   const explicit = process.env.COOKIE_SECURE?.trim().toLowerCase();
   if (explicit === 'true') return true;
