@@ -1,37 +1,45 @@
 import { NextResponse } from 'next/server';
-import { getAlertChannelsConfig, sendNtfyAlert } from '@/lib/clients/ntfy';
+import { getAlertChannelsConfig, sendAlertDetailed } from '@/lib/clients/ntfy';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST() {
   const channels = getAlertChannelsConfig();
-  if (!channels.ntfy && !channels.discord) {
+  if (!channels.email && !channels.ntfy && !channels.discord) {
     return NextResponse.json(
       {
         ok: false,
         error:
-          'No alert webhook configured. Set NTFY_URL or DISCORD_WEBHOOK_URL in your Coolify environment variables.',
+          'No alert channel configured. Set SMTP_* + ALERT_EMAIL_*, NTFY_URL, or DISCORD_WEBHOOK_URL in your Coolify environment variables.',
       },
       { status: 400 }
     );
   }
 
-  const delivered = await sendNtfyAlert({
+  const report = await sendAlertDetailed({
     title: 'Pulse Test Alert',
     message:
-      'Test notification from Pulse Ops Dashboard. Incident alerts (Up/Down transitions) are active on this node.',
+      'Test notification from Pulse Ops Dashboard. Incident & recovery alerts (Up/Down transitions) are active on this node.',
     priority: 'default',
     tags: ['bell', 'white_check_mark'],
     severity: 'info',
   });
 
-  if (!delivered) {
+  if (!report.delivered) {
+    const firstError =
+      report.channels.email?.error ??
+      report.channels.ntfy?.error ??
+      report.channels.discord?.error ??
+      'Failed to deliver alert. Check alert configuration and server logs.';
     return NextResponse.json(
-      { ok: false, error: 'Failed to deliver alert. Check webhook URL and server logs.' },
+      { ok: false, error: firstError, channels, results: report.channels },
       { status: 502 }
     );
   }
 
-  return NextResponse.json({ ok: true, channels }, { status: 200 });
+  return NextResponse.json(
+    { ok: true, channels, results: report.channels },
+    { status: 200 }
+  );
 }

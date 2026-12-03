@@ -115,7 +115,9 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
     };
   }, [open]);
 
-  const hasAlerts = Boolean(alertChannels?.ntfy || alertChannels?.discord);
+  const hasAlerts = Boolean(
+    alertChannels?.email || alertChannels?.ntfy || alertChannels?.discord
+  );
 
   async function handleTestAlert() {
     if (testingAlert || !hasAlerts) return;
@@ -268,6 +270,20 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
               <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                    alertChannels?.email
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald'
+                      : 'border-subtle bg-inset text-ink-muted'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      alertChannels?.email ? 'bg-emerald-500' : 'bg-zinc-400'
+                    }`}
+                  />
+                  Email {alertChannels?.email ? 'on' : 'off'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
                     alertChannels?.ntfy
                       ? 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald'
                       : 'border-subtle bg-inset text-ink-muted'
@@ -312,9 +328,11 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                 </button>
               ) : (
                 <p className="text-[11px] leading-snug text-ink-muted">
-                  Set <code className="font-mono text-ink-secondary">NTFY_URL</code> or{' '}
+                  Set <code className="font-mono text-ink-secondary">SMTP_HOST</code> +{' '}
+                  <code className="font-mono text-ink-secondary">ALERT_EMAIL_TO</code>,{' '}
+                  <code className="font-mono text-ink-secondary">NTFY_URL</code>, or{' '}
                   <code className="font-mono text-ink-secondary">DISCORD_WEBHOOK_URL</code> in
-                  Coolify to receive push alerts on Up/Down changes.
+                  Coolify to receive alerts on Up/Down changes.
                 </p>
               )}
 
