@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
-  Globe,
   RefreshCw,
   Server,
   ShieldAlert,
@@ -14,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { FailoverStatusSummary } from '@/lib/failover';
+import { PulseLogo } from '@/components/pulse-logo';
 
 interface NodeSwitcherProps {
   failover?: FailoverStatusSummary;
@@ -375,7 +375,7 @@ export function NodeSwitcher({
               className="flex items-center justify-between gap-2 rounded-lg border border-subtle bg-elevated/60 px-2.5 py-2 text-xs transition-colors hover:border-accent-sky/60"
             >
               <span className="inline-flex items-center gap-2 text-ink-secondary">
-                <Globe className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
+                <PulseLogo className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   <strong className="font-medium text-ink">Auto-Failover</strong>
                   <span className="ml-1.5 font-mono text-[10px] text-ink-muted">

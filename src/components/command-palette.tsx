@@ -6,7 +6,6 @@ import {
   Activity,
   ArrowRight,
   ExternalLink,
-  Globe,
   Moon,
   RefreshCw,
   Search,
@@ -15,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { applyThemePreference } from '@/lib/preferences';
+import { SiteIcon } from '@/components/site-icon';
 
 export interface PaletteSearchItem {
   id: string;
@@ -258,13 +258,17 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
     if (item.action === 'sync') return <RefreshCw className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />;
     if (item.action === 'theme-light') return <Sun className="h-3.5 w-3.5 text-accent-amber" aria-hidden="true" />;
     if (item.action === 'theme-dark') return <Moon className="h-3.5 w-3.5 text-accent-violet" aria-hidden="true" />;
+    if (item.group === 'SEO') {
+      return <SiteIcon host={item.title} label={item.title} size="sm" />;
+    }
+    if (item.group === 'Projects' && item.href && /^https?:\/\//i.test(item.href)) {
+      return <SiteIcon host={item.href} label={item.title} size="sm" />;
+    }
     switch (item.group) {
       case 'Projects':
         return <Server className="h-3.5 w-3.5 text-accent-emerald" aria-hidden="true" />;
       case 'Uptime':
         return <Activity className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />;
-      case 'SEO':
-        return <Globe className="h-3.5 w-3.5 text-accent-violet" aria-hidden="true" />;
       default:
         return <ArrowRight className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />;
     }

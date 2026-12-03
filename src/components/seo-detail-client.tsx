@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ExternalLink,
   FileText,
-  Globe,
   Search,
   Tag,
 } from 'lucide-react';
@@ -29,6 +28,7 @@ import {
 import { SeoTrendChart } from '@/components/seo-trend-chart';
 import { TrendBadge } from '@/components/trend-badge';
 import { SortableTable, type TableColumn } from '@/components/sortable-table';
+import { SiteIcon } from '@/components/site-icon';
 
 interface SeoDetailClientProps {
   detail: GscPropertyDetailData;
@@ -240,7 +240,11 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
             <span>Back to Overview</span>
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <Globe className="h-5 w-5 text-accent-sky" aria-hidden="true" />
+            <SiteIcon
+              host={detail.property.siteUrl}
+              label={detail.property.displayName}
+              size="md"
+            />
             <h1 className="text-lg font-semibold tracking-tight text-ink">
               {detail.property.displayName}
             </h1>

@@ -21,7 +21,9 @@ export function extractCheckableHostnames(urls: Array<string | null | undefined>
     try {
       const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
       const parsed = new URL(normalized);
-      if (parsed.protocol !== 'https:') continue;
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+      // Skip explicit non-443 internal ports (e.g. :8000 or :3000)
+      if (parsed.port && parsed.port !== '443' && parsed.port !== '80') continue;
       const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
       if (!host || !host.includes('.') || SKIP_HOST_REGEX.test(host)) continue;
       seen.add(host);

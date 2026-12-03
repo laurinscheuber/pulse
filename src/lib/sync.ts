@@ -417,10 +417,12 @@ async function syncSslCertificates(force: boolean): Promise<number> {
 
   const resources = db.select().from(coolifyResources).all();
   const monitors = db.select().from(uptimeMonitors).all();
+  const cfZones = db.select().from(cloudflareZones).all();
   const urls: Array<string | null | undefined> = [
     'https://pulse.scheuber.dev',
     ...resources.filter((r) => !r.isMock).map((r) => r.fqdn),
     ...monitors.filter((m) => !m.isMock).map((m) => m.url),
+    ...cfZones.map((z) => `https://${z.name}`),
   ];
 
   const hostnames = extractCheckableHostnames(urls);
@@ -872,13 +874,10 @@ async function executeSync(
     finishedAt
   );
 
-  // Refresh SSL certs, Infomaniak domains/backups, and Cloudflare tunnels/analytics in parallel
+  // Refresh Infomaniak & Cloudflare first, then SSL certs (so new CF zones are included in TLS scan)
   if (sources.includes('coolify') || sources.includes('uptimerobot')) {
     const isFull = trigger !== 'health_cron';
     await Promise.allSettled([
-      syncSslCertificates(isFull).catch((err) => {
-        console.error('[sync:ssl] Certificate check failed:', err);
-      }),
       syncInfomaniak(isFull).catch((err) => {
         console.error('[sync:infomaniak] Sync failed:', err);
       }),
@@ -886,6 +885,9 @@ async function executeSync(
         console.error('[sync:cloudflare] Sync failed:', err);
       }),
     ]);
+    await syncSslCertificates(isFull).catch((err) => {
+      console.error('[sync:ssl] Certificate check failed:', err);
+    });
   }
 
   // Evaluate state transitions for live Coolify, UptimeRobot, SSL & Host incidents

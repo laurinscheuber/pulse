@@ -9,7 +9,6 @@ import {
   Clock,
   Cloud,
   ExternalLink,
-  Globe,
   HardDrive,
   Info,
   Layers,
@@ -53,6 +52,7 @@ import { TrendBadge } from '@/components/trend-badge';
 import { MiniSparkline } from '@/components/mini-sparkline';
 import { SortableTable, type TableColumn } from '@/components/sortable-table';
 import { HealthHero } from '@/components/health-hero';
+import { SiteIcon } from '@/components/site-icon';
 
 interface DashboardClientProps {
   snapshot: DashboardSnapshot;
@@ -428,6 +428,13 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                 />
               </button>
 
+              <SiteIcon
+                host={row.primaryUrl}
+                label={row.displayName}
+                kind={row.resourceType === 'service' ? 'service' : 'site'}
+                size="md"
+              />
+
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span
@@ -613,7 +620,8 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         isRowHeader: true,
         sortValue: (row) => row.friendlyName,
         render: (row) => (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
+            <SiteIcon host={row.url} label={row.friendlyName} size="sm" />
             <span className="truncate font-medium text-ink">
               {row.friendlyName}
             </span>
@@ -752,8 +760,8 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         isRowHeader: true,
         sortValue: (row) => row.domain,
         render: (row) => (
-          <div className="flex items-center gap-1.5">
-            <Globe className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <SiteIcon host={row.domain} label={row.domain} size="sm" />
             <a
               href={`https://${row.domain}`}
               target="_blank"
@@ -904,10 +912,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
             href={`/seo/${row.id}`}
             className="group flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent-sky"
           >
-            <Globe
-              className="h-3.5 w-3.5 shrink-0 text-ink-muted group-hover:text-accent-sky"
-              aria-hidden="true"
-            />
+            <SiteIcon host={row.siteUrl} label={row.displayName} size="sm" />
             <span className="truncate font-medium text-ink group-hover:text-accent-sky">
               {row.displayName}
             </span>
