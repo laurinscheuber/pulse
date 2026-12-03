@@ -281,9 +281,9 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         onClick={openModal}
         aria-label="Search projects, monitors, and SEO properties"
         title="Quick Search (⌘K)"
-        className="inline-flex items-center gap-2 rounded-md border border-subtle bg-inset px-2 py-1.5 text-xs text-ink-muted transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2.5"
+        className="topbar-icon-btn inline-flex items-center justify-center gap-2 rounded-md border border-subtle bg-inset p-2 text-xs text-ink-muted transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2.5 sm:py-1.5"
       >
-        <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <Search className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden md:inline">Search…</span>
         <kbd className="hidden rounded border border-subtle bg-surface px-1 py-0.2 font-mono text-[10px] text-ink-muted sm:inline">
           ⌘K
@@ -295,7 +295,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         ref={dialogRef}
         {...({ closedby: 'any' } as Record<string, string>)}
         aria-labelledby={titleId}
-        className="m-auto mt-[12vh] w-[min(92vw,34rem)] overflow-hidden rounded-xl border border-subtle bg-surface p-0 text-ink shadow-2xl shadow-black/40"
+        className="m-auto mt-[max(0.75rem,env(safe-area-inset-top,0px))] w-[min(calc(100dvw-1rem),34rem)] overflow-hidden rounded-xl border border-subtle bg-surface p-0 text-ink shadow-2xl shadow-black/40 sm:mt-[12dvh]"
       >
         <h1 id={titleId} className="sr-status">
           Quick search across projects, monitors, and SEO properties
@@ -315,19 +315,19 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
             onKeyDown={handleKeyDown}
             placeholder="Search projects, domains, servers, SEO, or actions…"
             aria-label="Search query"
-            className="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
+            className="w-full bg-transparent text-base text-ink placeholder:text-ink-muted focus:outline-none sm:text-sm"
           />
           <button
             type="button"
             onClick={closeModal}
             aria-label="Close search"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:h-6 sm:w-6"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="max-h-[min(60vh,420px)] overflow-y-auto p-2">
+        <div className="max-h-[min(55dvh,420px)] overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <p className="px-3 py-8 text-center text-xs text-ink-muted">
               No matches for &ldquo;{query}&rdquo;
@@ -387,7 +387,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-subtle bg-inset/60 px-3.5 py-2 font-mono text-[10px] text-ink-muted">
+        <div className="hidden items-center justify-between border-t border-subtle bg-inset/60 px-3.5 py-2 font-mono text-[10px] text-ink-muted sm:flex">
           <span>↑↓ navigate · ↵ select · esc close</span>
           <span>⌘K</span>
         </div>

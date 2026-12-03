@@ -101,9 +101,9 @@ export function HealthHero({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {/* Left: Health Ring + Concise Status + Inline Key Metrics */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div
             className="relative flex h-11 w-11 shrink-0 items-center justify-center"
             title={`Health score ${health.score}/100 (Uptime ${health.breakdown.uptimePts}/50 · Infra ${health.breakdown.infraPts}/35 · Redundancy ${health.breakdown.redundancyPts}/15)`}
@@ -140,11 +140,11 @@ export function HealthHero({
             </span>
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-sm font-semibold tracking-tight text-ink">
               {health.headline}
             </h1>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] text-ink-muted tabular-nums">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-ink-muted tabular-nums">
               <span>
                 <strong className="font-medium text-ink">
                   {runningWorkloads}/{totalWorkloads}
@@ -185,7 +185,7 @@ export function HealthHero({
         </div>
 
         {/* Right: Node Switcher Pill */}
-        <div className="flex flex-col items-start gap-0.5 sm:items-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle/60 pt-2.5 sm:flex-col sm:items-end sm:gap-0.5 sm:border-t-0 sm:pt-0">
           <NodeSwitcher
             failover={failover}
             nodeName={failover.currentNode}

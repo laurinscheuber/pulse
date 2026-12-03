@@ -141,14 +141,14 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
         aria-label="Dashboard settings"
         title="Settings (theme, timeframe, alerts)"
         style={triggerStyle}
-        className={`inline-flex items-center justify-center rounded-md border p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+        className={`topbar-icon-btn inline-flex items-center justify-center rounded-md border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:p-1.5 ${
           open
             ? 'border-accent-sky/60 bg-elevated text-ink'
             : 'border-subtle bg-inset text-ink-secondary hover:border-strong hover:text-ink'
         }`}
       >
         <Settings
-          className={`h-3.5 w-3.5 transition-transform duration-200 ${
+          className={`h-4 w-4 transition-transform duration-200 sm:h-3.5 sm:w-3.5 ${
             open ? 'rotate-45 text-accent-sky' : ''
           }`}
           aria-hidden="true"
@@ -161,7 +161,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
         popover="auto"
         aria-label="Dashboard settings"
         style={panelStyle}
-        className={`pulse-popover ${alignClass} w-76 p-3.5`}
+        className={`pulse-popover ${alignClass} w-[min(calc(100dvw-1rem),19rem)] p-3.5`}
       >
         <div className="space-y-4">
           {/* Theme: Tri-state (System / Light / Dark) */}

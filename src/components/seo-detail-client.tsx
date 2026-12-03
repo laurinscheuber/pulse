@@ -306,7 +306,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
         sortValue: (row) => row.query,
         render: (row) => (
           <span
-            className="block max-w-[320px] truncate font-medium text-ink"
+            className="block max-w-full truncate font-medium text-ink sm:max-w-[320px]"
             title={row.query}
           >
             {row.query}
@@ -384,7 +384,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
             target="_blank"
             rel="noopener noreferrer"
             title={row.page}
-            className="inline-flex max-w-[300px] items-center gap-1.5 font-mono text-xs text-ink-secondary hover:text-accent-sky"
+            className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs text-ink-secondary hover:text-accent-sky sm:max-w-[300px]"
           >
             <span className="truncate">{extractUrlPath(row.page)}</span>
             <ExternalLink
@@ -451,13 +451,13 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
   );
 
   return (
-    <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-[1440px] space-y-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-4 sm:space-y-6 sm:px-6 sm:py-6">
       {/* Header & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-ink-secondary transition-colors hover:text-ink"
+            className="inline-flex min-h-8 items-center gap-1.5 text-xs text-ink-secondary transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Overview</span>
@@ -477,15 +477,15 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
               </span>
             )}
           </div>
-          <p className="font-mono text-[11px] text-ink-muted">
+          <p className="truncate font-mono text-[11px] text-ink-muted">
             {detail.property.siteUrl} &middot; Synced{' '}
             {formatRelativeTime(detail.property.lastSyncedAt)}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           {detail.allProperties.length > 1 && (
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <label
                 htmlFor={propertySelectId}
                 className="sr-only"
@@ -497,7 +497,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                 name="seo-property"
                 value={detail.property.id}
                 onChange={(e) => router.push(`/seo/${e.target.value}`)}
-                className="pulse-select"
+                className="pulse-select w-full sm:w-auto"
               >
                 {supportsBaseSelect && (
                   <button>
@@ -535,11 +535,11 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
           )}
 
           {/* Preset + Custom Date Range Control */}
-          <div className="relative">
+          <div className="relative w-full sm:w-auto">
             <div
               role="group"
               aria-label="Select date range"
-              className="inline-flex items-center rounded-lg border border-subtle bg-inset p-0.5"
+              className="flex w-full items-center justify-between rounded-lg border border-subtle bg-inset p-0.5 sm:inline-flex sm:w-auto"
             >
               {PERIOD_OPTIONS.map((days) => {
                 const active = !customRange && period === days;
@@ -552,7 +552,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                       setCustomRange(null);
                       saveSeoPeriod(days);
                     }}
-                    className={`rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                    className={`min-h-8 flex-1 rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:min-h-0 sm:flex-none ${
                       active
                         ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
                         : 'text-ink-muted hover:text-ink'
@@ -566,7 +566,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
               {minDate && maxDate && (
                 <>
                   <span
-                    className="mx-0.5 h-3.5 w-px bg-subtle"
+                    className="mx-0.5 h-3.5 w-px shrink-0 bg-subtle"
                     aria-hidden="true"
                   />
                   <button
@@ -577,7 +577,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                     aria-controls={datePanelId}
                     title="Pick a custom date range"
                     style={dateTriggerStyle}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                    className={`inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:min-h-0 ${
                       customRange || dateOpen
                         ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
                         : 'text-ink-muted hover:text-ink'
@@ -610,7 +610,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                 popover="auto"
                 aria-label="Custom date range picker"
                 style={datePanelStyle}
-                className={`pulse-popover ${dateAlignClass} w-80 p-3.5`}
+                className={`pulse-popover ${dateAlignClass} w-[min(calc(100dvw-1rem),20rem)] p-3.5`}
               >
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -649,7 +649,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                   </div>
 
                   {/* Native themed From / To date inputs */}
-                  <div className="grid grid-cols-2 gap-2.5 border-t border-subtle pt-3">
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-subtle pt-3 min-[340px]:grid-cols-2">
                     <div className="space-y-1">
                       <label
                         htmlFor={startDateId}
@@ -735,46 +735,46 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
       {/* Period KPI Cards */}
       <section
         aria-label={`${activeDayCount}-day performance summary`}
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4"
       >
-        <div className="rounded-xl border border-subtle bg-surface p-4">
+        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">
             Clicks ({activeRangeLabel})
           </p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="font-mono text-2xl font-semibold text-accent-sky tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <span className="font-mono text-xl font-semibold text-accent-sky tabular-nums sm:text-2xl">
               {formatFullNumber(summary.clicks)}
             </span>
             <TrendBadge delta={summary.clicksDeltaPct} />
           </div>
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-4">
+        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">
             Impressions ({activeRangeLabel})
           </p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="font-mono text-2xl font-semibold text-accent-violet tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <span className="font-mono text-xl font-semibold text-accent-violet tabular-nums sm:text-2xl">
               {formatCompactNumber(summary.impressions)}
             </span>
             <TrendBadge delta={summary.impressionsDeltaPct} />
           </div>
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-4">
+        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">Average CTR</p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="font-mono text-2xl font-semibold text-accent-emerald tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <span className="font-mono text-xl font-semibold text-accent-emerald tabular-nums sm:text-2xl">
               {formatPercent(summary.ctr)}
             </span>
             <TrendBadge delta={summary.ctrDeltaPct} />
           </div>
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-4">
+        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">Average Position</p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="font-mono text-2xl font-semibold text-accent-amber tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <span className="font-mono text-xl font-semibold text-accent-amber tabular-nums sm:text-2xl">
               {formatPosition(summary.avgPosition)}
             </span>
             <TrendBadge delta={summary.positionDelta} suffix="" invertPolarity />
@@ -815,7 +815,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
           aria-labelledby="keywords-heading"
           className="overflow-hidden rounded-xl border border-subtle bg-surface xl:col-span-7"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-3">
+          <div className="flex flex-col gap-2 border-b border-subtle px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
             <div className="flex items-center gap-2">
               <Tag className="h-4 w-4 text-accent-sky" aria-hidden="true" />
               <h2
@@ -831,7 +831,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
               )}
             </div>
 
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
@@ -843,7 +843,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                 value={keywordFilter}
                 onChange={(e) => setKeywordFilter(e.target.value)}
                 placeholder="Filter queries…"
-                className="w-44 rounded-md border border-subtle bg-inset py-1 pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-52"
+                className="w-full rounded-md border border-subtle bg-inset py-1.5 pl-8 pr-2.5 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-52 sm:py-1 sm:text-xs"
               />
             </div>
           </div>

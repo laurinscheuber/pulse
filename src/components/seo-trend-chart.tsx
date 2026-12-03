@@ -175,7 +175,7 @@ export function SeoTrendChart({ data }: SeoTrendChartProps) {
               type="button"
               aria-pressed={enabled}
               onClick={() => toggleSeries(key)}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:min-h-0 ${
                 enabled
                   ? meta.pillActive
                   : 'border-subtle bg-inset text-ink-muted hover:border-strong hover:text-ink-secondary'
@@ -194,7 +194,7 @@ export function SeoTrendChart({ data }: SeoTrendChartProps) {
         })}
       </div>
 
-      <div className="h-[300px] w-full">
+      <div className="h-[230px] w-full sm:h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={chartData}

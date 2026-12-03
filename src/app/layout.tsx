@@ -57,7 +57,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }}
         />
       </head>
-      <body className="min-h-screen bg-canvas font-sans text-ink antialiased selection:bg-sky-500/25">
+      <body className="min-h-dvh bg-canvas font-sans text-ink antialiased selection:bg-sky-500/25">
         {children}
       </body>
     </html>

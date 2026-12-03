@@ -157,6 +157,13 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(6.75rem + env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 768px) {
+  html {
+    scroll-padding-top: calc(4.25rem + env(safe-area-inset-top, 0px));
+  }
 }
 
 html,
@@ -164,8 +171,63 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   min-height: 100%;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+img,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Extended hit area for isolated compact inline icon controls (WCAG 2.5.5 / 2.5.8) */
+.icon-hit-expand {
+  position: relative;
+}
+
+.icon-hit-expand::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+/* Ergonomic touch sizing on coarse pointers (phones & tablets) without bloating desktop UI */
+@media (pointer: coarse) {
+  .topbar-icon-btn {
+    min-block-size: 2.5rem;
+    min-inline-size: 2.5rem;
+  }
+
+  .pulse-select,
+  .pulse-date-input {
+    min-block-size: 2.5rem;
+    font-size: 0.875rem;
+  }
+
+  .pulse-select option {
+    min-block-size: 2.5rem;
+    padding-block: 0.55rem;
+  }
+
+  .icon-hit-expand::after {
+    inset: -8px;
+  }
 }
 
 ::selection {
@@ -199,7 +261,7 @@ dialog::backdrop {
     0 18px 40px -10px rgba(0, 0, 0, 0.24),
     0 4px 14px -3px rgba(0, 0, 0, 0.12),
     0 0 0 1px color-mix(in srgb, var(--border-strong) 35%, transparent);
-  max-inline-size: calc(100vw - 1rem);
+  max-inline-size: calc(100dvw - 1rem);
   max-block-size: min(80dvh, 36rem);
   overflow: auto;
   overscroll-behavior: contain;
@@ -252,7 +314,7 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 0.5rem;
   min-inline-size: 12.5rem;
-  max-inline-size: 18rem;
+  max-inline-size: 100%;
   min-block-size: 2rem;
   padding: 0.35rem 0.65rem;
   border-radius: 0.5rem;
@@ -278,6 +340,17 @@ dialog::backdrop {
   outline: 2px solid var(--accent-sky);
   outline-offset: 2px;
   border-color: var(--accent-sky);
+}
+
+.pulse-select--compact {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+@media (min-width: 640px) {
+  .pulse-select:not(.pulse-select--compact) {
+    max-inline-size: 18rem;
+  }
 }
 
 @supports not (appearance: base-select) {
@@ -350,7 +423,8 @@ dialog::backdrop {
     border-radius: 0.75rem;
     padding: 0.375rem;
     margin-block-start: 0.375rem;
-    min-inline-size: max(anchor-size(width), 15.5rem);
+    min-inline-size: min(max(anchor-size(width), 14rem), calc(100dvw - 1rem));
+    max-inline-size: calc(100dvw - 1rem);
     max-block-size: min(55dvh, 22rem);
     box-shadow:
       0 18px 40px -10px rgba(0, 0, 0, 0.24),
@@ -490,12 +564,31 @@ dialog::backdrop {
 }
 
 /* Responsive & sticky accessible data table */
+.table-container {
+  container-type: inline-size;
+}
+
+.mobile-sort-bar {
+  display: none;
+}
+
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
-  max-block-size: min(560px, 75vh);
-  container-type: inline-size;
+  max-block-size: min(560px, 75dvh);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Avoid nested vertical scroll traps when stacked cards render on phones */
+@container (width < 560px) {
+  .mobile-sort-bar {
+    display: flex;
+  }
+
+  .table-wrapper--stackable {
+    max-block-size: none;
+    overflow: visible;
+  }
 }
 
 .table-wrapper:focus-visible {
@@ -593,9 +686,16 @@ dialog::backdrop {
   vertical-align: middle;
 }
 
-.ops-table tbody tr:last-child th,
-.ops-table tbody tr:last-child td {
+.ops-table:not(.ops-table--stackable) tbody tr:last-child th,
+.ops-table:not(.ops-table--stackable) tbody tr:last-child td {
   border-bottom: 0;
+}
+
+@container (width >= 560px) {
+  .ops-table--stackable tbody tr:last-child th,
+  .ops-table--stackable tbody tr:last-child td {
+    border-bottom: 0;
+  }
 }
 
 .ops-table tbody tr {
@@ -606,14 +706,10 @@ dialog::backdrop {
   background-color: var(--bg-hover);
 }
 
-/* Stacked card layout inside narrow containers */
+/* Stacked 2-column metric card layout inside narrow containers */
 @container (width < 560px) {
   .ops-table--stackable,
-  .ops-table--stackable thead,
-  .ops-table--stackable tbody,
-  .ops-table--stackable tr,
-  .ops-table--stackable th,
-  .ops-table--stackable td {
+  .ops-table--stackable tbody {
     display: block;
   }
 
@@ -625,43 +721,114 @@ dialog::backdrop {
     display: flex;
     flex-direction: column;
     gap: 0.625rem;
-    padding: 0.5rem;
+    padding: 0.625rem;
   }
 
   .ops-table--stackable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border: 1px solid var(--border-subtle);
-    border-radius: 0.5rem;
+    border-radius: 0.625rem;
     background-color: var(--bg-surface);
     overflow: hidden;
   }
 
+  .ops-table--stackable tbody tr:hover {
+    background-color: var(--bg-surface);
+  }
+
   .ops-table--stackable tbody th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
+    grid-column: 1 / -1;
+    display: block;
+    min-inline-size: 0;
     background-color: var(--bg-elevated);
     border-bottom: 1px solid var(--border-subtle);
+    padding: 0.625rem 0.75rem;
     text-align: left;
   }
 
   .ops-table--stackable tbody td {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  /* Subtle center divider between paired metric tiles (th is child 1, so left tiles are even children) */
+  .ops-table--stackable tbody td:nth-child(even) {
+    border-inline-end: 1px solid var(--border-subtle);
+  }
+
+  /* If a card has an odd number of data cells, span the final lone cell full-width */
+  .ops-table--stackable tbody td:last-child:nth-child(even) {
+    grid-column: 1 / -1;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     text-align: right;
-    border-bottom: 1px solid var(--border-subtle);
+    border-inline-end: 0;
+    border-bottom: 0;
+  }
+
+  /* Remove bottom hairline on the final row of paired cells */
+  .ops-table--stackable tbody td:last-child,
+  .ops-table--stackable tbody td:nth-last-child(2):nth-child(even) {
+    border-bottom: 0;
   }
 
   .ops-table--stackable tbody td::before {
     content: var(--col-label);
     color: var(--text-muted);
-    font-size: 0.7rem;
-    font-weight: 500;
+    font-size: 0.65rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+    line-height: 1.1;
     text-align: left;
     flex-shrink: 0;
+  }
+
+  .ops-table--stackable tbody tr.ops-table-empty-row {
+    display: block;
+    border-style: dashed;
+  }
+
+  .ops-table--stackable tbody tr.ops-table-empty-row td {
+    display: block;
+    border: 0;
+    text-align: center;
+    padding: 1.75rem 1rem;
+  }
+
+  .ops-table--stackable tbody tr.ops-table-empty-row td::before {
+    content: none;
+  }
+}
+
+/* Single-column fallback on ultra-narrow viewports (< 340px) */
+@container (width < 340px) {
+  .ops-table--stackable tbody tr {
+    grid-template-columns: 1fr;
+  }
+
+  .ops-table--stackable tbody td {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    text-align: right;
+    border-inline-end: 0 !important;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .ops-table--stackable tbody td:last-child {
+    border-bottom: 0;
   }
 }
 

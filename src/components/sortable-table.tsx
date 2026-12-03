@@ -11,7 +11,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
 
 const subscribeNoop = () => () => {};
 const getInvokerSupport = () =>
@@ -61,8 +61,10 @@ export function SortableTable<T>({
   emptyMessage = 'No data available.',
 }: SortableTableProps<T>) {
   const reactId = useId();
-  const tableId = `tbl-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const safeId = reactId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const tableId = `tbl-${safeId}`;
   const captionId = `${tableId}-caption`;
+  const mobileSortId = `${tableId}-mobile-sort`;
   const tableRef = useRef<HTMLTableElement>(null);
 
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null);
@@ -74,6 +76,11 @@ export function SortableTable<T>({
     subscribeNoop,
     getInvokerSupport,
     getServerInvokerSupport
+  );
+
+  const sortableColumns = useMemo(
+    () => columns.filter((c) => c.sortable && c.sortValue),
+    [columns]
   );
 
   const handleSortColumn = useCallback(
@@ -98,6 +105,40 @@ export function SortableTable<T>({
     },
     [columns, rows.length, sortDirection, sortKey]
   );
+
+  const handleMobileSortSelect = useCallback(
+    (colKey: string) => {
+      if (!colKey) {
+        setSortKey(null);
+        return;
+      }
+      const column = columns.find((c) => c.key === colKey);
+      if (!column || !column.sortable) return;
+      const defaultDir: 'ascending' | 'descending' =
+        column.sortType === 'number' ? 'descending' : 'ascending';
+      setSortKey(colKey);
+      setSortDirection(defaultDir);
+      setAnnouncement(
+        `Sorted by ${column.label}, ${defaultDir}, ${rows.length} rows`
+      );
+    },
+    [columns, rows.length]
+  );
+
+  const handleToggleDirection = useCallback(() => {
+    const activeKey = sortKey ?? sortableColumns[0]?.key ?? null;
+    if (!activeKey) return;
+    const column = columns.find((c) => c.key === activeKey);
+    const nextDir: 'ascending' | 'descending' =
+      sortDirection === 'ascending' ? 'descending' : 'ascending';
+    setSortKey(activeKey);
+    setSortDirection(nextDir);
+    if (column) {
+      setAnnouncement(
+        `Sorted by ${column.label}, ${nextDir}, ${rows.length} rows`
+      );
+    }
+  }, [columns, rows.length, sortDirection, sortKey, sortableColumns]);
 
   // Use native Invoker Commands (`commandfor` / `command="--sort"`) when supported,
   // and feature-detect fallback so click never double-fires on supporting browsers.
@@ -144,16 +185,59 @@ export function SortableTable<T>({
   }, [columns, rows, sortDirection, sortKey]);
 
   return (
-    <div className="relative">
+    <div className="table-container relative">
       <div role="status" className="sr-status">
         {announcement}
       </div>
+
+      {/* Narrow-container sort bar (visible only when stacked cards hide <thead>) */}
+      {stackOnNarrow && sortableColumns.length > 0 && sortedRows.length > 1 && (
+        <div className="mobile-sort-bar items-center justify-between gap-2 border-b border-subtle bg-elevated/45 px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <label
+              htmlFor={mobileSortId}
+              className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted"
+            >
+              Sort
+            </label>
+            <select
+              id={mobileSortId}
+              name={`${safeId}-sort`}
+              value={sortKey ?? ''}
+              onChange={(e) => handleMobileSortSelect(e.target.value)}
+              className="pulse-select pulse-select--compact min-w-0 flex-1"
+            >
+              {!sortKey && <option value="">Default order</option>}
+              {sortableColumns.map((col) => (
+                <option key={col.key} value={col.key}>
+                  {col.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleDirection}
+            aria-label={`Toggle sort direction (currently ${sortDirection})`}
+            title={sortDirection === 'ascending' ? 'Ascending' : 'Descending'}
+            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-subtle bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-ink-secondary transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+          >
+            {sortDirection === 'ascending' ? (
+              <ArrowUp className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
+            ) : (
+              <ArrowDown className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
+            )}
+            <span>{sortDirection === 'ascending' ? 'Asc' : 'Desc'}</span>
+          </button>
+        </div>
+      )}
 
       <div
         tabIndex={0}
         role="region"
         aria-labelledby={captionId}
-        className="table-wrapper"
+        className={`table-wrapper ${stackOnNarrow ? 'table-wrapper--stackable' : ''}`}
       >
         <table
           ref={tableRef}
@@ -217,7 +301,7 @@ export function SortableTable<T>({
 
           <tbody>
             {sortedRows.length === 0 ? (
-              <tr>
+              <tr className="ops-table-empty-row">
                 <td
                   colSpan={columns.length}
                   className="py-8 text-center text-xs text-ink-muted"

@@ -182,10 +182,10 @@ export function TopBar({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/90 backdrop-blur-md">
-      <div className="mx-auto flex h-13 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+    <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/92 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-0 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-6 md:min-h-13 md:flex-nowrap">
         {/* Left: Brand + Node Switcher */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-h-12 items-center gap-2.5 sm:gap-3">
           <Link
             href="/"
             className="flex items-center gap-2 text-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-sky"
@@ -201,11 +201,11 @@ export function TopBar({
           />
         </div>
 
-        {/* Center: Scrollspy Section Navigation */}
+        {/* Single Semantic Navigation: 4-tab strip on mobile, centered inline nav on md+ */}
         <nav
           ref={navRef}
           aria-label="Dashboard sections"
-          className="scrollspy-nav hidden items-center gap-1 md:flex"
+          className="scrollspy-nav order-last grid w-full grid-cols-4 gap-1 border-t border-subtle/70 py-1.5 md:order-none md:flex md:w-auto md:items-center md:border-t-0 md:py-0"
         >
           {SECTION_LINKS.map((item) => {
             const isSeoPageActive = isSeo && item.id === 'seo';
@@ -221,7 +221,7 @@ export function TopBar({
                     manualPickLockUntilRef.current = Date.now() + 900;
                     setActiveSection(item.id);
                   }}
-                  className="rounded-md px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated/80 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+                  className="inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-center text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated/80 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky md:min-h-0 md:px-3"
                 >
                   {item.label}
                 </a>
@@ -232,7 +232,7 @@ export function TopBar({
                 key={item.id}
                 href={item.href}
                 aria-current={isSeoPageActive ? 'page' : undefined}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                className={`inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky md:min-h-0 md:px-3 ${
                   isSeoPageActive
                     ? 'bg-elevated font-semibold text-ink ring-1 ring-subtle'
                     : 'text-ink-secondary hover:bg-elevated/80 hover:text-ink'
@@ -245,7 +245,7 @@ export function TopBar({
         </nav>
 
         {/* Right: Quick Search (Cmd+K), Icon-Only Sync, Settings (incl. Install), Logout */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-h-12 items-center gap-1.5">
           {syncFeedback && (
             <span
               role="status"
@@ -274,10 +274,10 @@ export function TopBar({
             disabled={syncing}
             aria-label={syncing ? 'Syncing data sources' : 'Sync now'}
             title={`Sync now · Last synced ${formatRelativeTime(lastSyncAt)}`}
-            className="inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-1.5 text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60"
+            className="topbar-icon-btn inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60 sm:p-1.5"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-accent-sky' : ''}`}
+              className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${syncing ? 'animate-spin text-accent-sky' : ''}`}
               aria-hidden="true"
             />
           </button>
@@ -290,12 +290,33 @@ export function TopBar({
             disabled={signingOut}
             aria-label="Sign out"
             title="Sign out"
-            className="inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-1.5 text-ink-secondary transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50"
+            className="topbar-icon-btn inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50 sm:p-1.5"
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
+
+      {/* Mobile sync status toast bar (visible below lg so phone users get feedback on Sync) */}
+      {syncFeedback && (
+        <div
+          role="status"
+          className={`flex items-center justify-center gap-1.5 border-t px-3 py-1 text-[11px] font-medium lg:hidden ${
+            syncFeedback.type === 'ok'
+              ? 'border-emerald-500/25 bg-emerald-500/10 text-accent-emerald'
+              : syncFeedback.type === 'warn'
+                ? 'border-amber-500/25 bg-amber-500/10 text-accent-amber'
+                : 'border-rose-500/25 bg-rose-500/10 text-accent-rose'
+          }`}
+        >
+          {syncFeedback.type === 'ok' ? (
+            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>{syncFeedback.text}</span>
+        </div>
+      )}
     </header>
   );
 }

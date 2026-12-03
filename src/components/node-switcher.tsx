@@ -225,7 +225,7 @@ export function NodeSwitcher({
         popover="auto"
         aria-label="Node and failover switcher"
         style={panelStyle}
-        className={`pulse-popover ${alignClass} w-80 p-3.5`}
+        className={`pulse-popover ${alignClass} w-[min(calc(100dvw-1rem),20rem)] p-3.5`}
       >
         <div className="space-y-3">
           {/* Header */}

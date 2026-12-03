@@ -99,7 +99,7 @@ export function LoginForm({ redirectTo, passwordConfigured }: LoginFormProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter access password"
-            className="w-full rounded-lg border border-subtle bg-inset py-2.5 pl-9 pr-11 text-sm text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none focus:ring-2 focus:ring-sky-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg border border-subtle bg-inset py-2.5 pl-9 pr-11 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none focus:ring-2 focus:ring-sky-500/25 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
           />
           <button
             type="button"
