@@ -20,6 +20,10 @@ import {
   getAlertChannelsConfig,
   type AlertChannelConfig,
 } from '@/lib/clients/ntfy';
+import {
+  getFailoverStatus,
+  type FailoverStatusSummary,
+} from '@/lib/failover';
 import type { ResponseTimePoint } from '@/lib/clients/uptimerobot';
 import { formatDeltaPercent } from '@/lib/format';
 import { runFullSync } from '@/lib/sync';
@@ -89,10 +93,23 @@ export interface ActiveIncident {
   href: string;
 }
 
+export interface HealthScoreSummary {
+  score: number; // 0..100
+  status: 'operational' | 'failover' | 'degraded' | 'incident';
+  headline: string;
+  breakdown: {
+    uptimePts: number; // max 50
+    infraPts: number; // max 35
+    redundancyPts: number; // max 15
+  };
+}
+
 export interface DashboardSnapshot {
   nodeName: string;
   generatedAt: string;
   alertChannels: AlertChannelConfig;
+  failover: FailoverStatusSummary;
+  health: HealthScoreSummary;
   mockModules: {
     gsc: boolean;
     coolify: boolean;
@@ -222,7 +239,9 @@ export async function ensureInitialData(): Promise<void> {
   }
 }
 
-export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
+export async function getDashboardSnapshot(options?: {
+  workerFailoverActive?: boolean;
+}): Promise<DashboardSnapshot> {
   await ensureInitialData();
   const db = getDb();
 
@@ -440,10 +459,88 @@ export async function getDashboardSnapshot(): Promise<DashboardSnapshot> {
         )
       : null;
 
+  // Probe failover peer health & compute overall System Health Score (0..100)
+  const failover = await getFailoverStatus({
+    workerFailoverActive: options?.workerFailoverActive,
+  });
+
+  // 1. Uptime score (0..50)
+  const activeMonitors = monitorViews.filter((m) => m.statusLabel !== 'paused');
+  let uptimePts = 50;
+  if (activeMonitors.length > 0) {
+    const downMonitors = activeMonitors.filter((m) => m.statusLabel === 'down').length;
+    const seemsDownMonitors = activeMonitors.filter((m) => m.statusLabel === 'seems_down').length;
+    const liveRatio = Math.max(
+      0,
+      1 - (downMonitors * 1 + seemsDownMonitors * 0.5) / activeMonitors.length
+    );
+    const slaFactor = Math.min(1, Math.max(0, avgUptime30d / 100));
+    uptimePts = Math.round(50 * (liveRatio * 0.8 + slaFactor * 0.2));
+  }
+
+  // 2. Infrastructure score (0..35)
+  let infraPts = 35;
+  const totalInstances = groups.length;
+  const reachableInstances = groups.filter((g) => g.instance.reachable).length;
+  if (totalInstances > 0) {
+    const serverRatio = reachableInstances / totalInstances;
+    const degradedCount = resources.filter(
+      (r) => r.status === 'degraded' || r.status === 'restarting'
+    ).length;
+    const stoppedCount = resources.filter((r) => r.status === 'stopped').length;
+    const totalRes = Math.max(1, resources.length);
+    // Degraded/restarting containers penalize heavier than intentionally stopped ones
+    const workloadRatio = Math.max(
+      0,
+      1 - (degradedCount * 1.0 + stoppedCount * 0.25) / totalRes
+    );
+    infraPts = Math.round(35 * (serverRatio * 0.65 + workloadRatio * 0.35));
+  }
+
+  // 3. Failover redundancy score (0..15)
+  let redundancyPts = 15;
+  if (failover.mode === 'degraded_standby') {
+    redundancyPts = 7;
+  } else if (failover.mode === 'failover_active') {
+    redundancyPts = 4;
+  }
+
+  const score = Math.max(0, Math.min(100, uptimePts + infraPts + redundancyPts));
+  const hasCriticalIncident = incidents.some((i) => i.severity === 'critical');
+
+  let healthStatus: HealthScoreSummary['status'] = 'operational';
+  let headline = 'All Systems Operational';
+  if (failover.mode === 'failover_active') {
+    healthStatus = 'failover';
+    headline = 'Failover Active — Serving from Mac mini';
+  } else if (hasCriticalIncident || score < 70) {
+    healthStatus = 'incident';
+    headline = 'Active Incident Detected';
+  } else if (score < 92 || failover.mode === 'degraded_standby' || incidents.length > 0) {
+    healthStatus = 'degraded';
+    headline =
+      failover.mode === 'degraded_standby'
+        ? 'Operational · Failover Standby Offline'
+        : 'Minor Degradation Detected';
+  }
+
+  const health: HealthScoreSummary = {
+    score,
+    status: healthStatus,
+    headline,
+    breakdown: {
+      uptimePts,
+      infraPts,
+      redundancyPts,
+    },
+  };
+
   return {
     nodeName: process.env.NODE_NAME?.trim() || 'local-dev',
     generatedAt: new Date().toISOString(),
     alertChannels: getAlertChannelsConfig(),
+    failover,
+    health,
     mockModules: {
       gsc: propertyOverviews.some((p) => p.isMock),
       coolify: instances.some((i) => i.isMock),

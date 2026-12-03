@@ -54,3 +54,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Trigger Coolify VPS auto-deploy (if secret configured)
+        if: ${{ secrets.COOLIFY_VPS_DEPLOY_URL != '' && secrets.COOLIFY_VPS_API_TOKEN != '' }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer ${{ secrets.COOLIFY_VPS_API_TOKEN }}" \
+            -H "Accept: application/json" \
+            "${{ secrets.COOLIFY_VPS_DEPLOY_URL }}"
+
+      - name: Trigger Coolify Mac mini auto-deploy (if secret configured)
+        if: ${{ secrets.COOLIFY_MAC_DEPLOY_URL != '' && secrets.COOLIFY_MAC_API_TOKEN != '' }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer ${{ secrets.COOLIFY_MAC_API_TOKEN }}" \
+            -H "Accept: application/json" \
+            "${{ secrets.COOLIFY_MAC_DEPLOY_URL }}"

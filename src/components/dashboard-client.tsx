@@ -42,6 +42,7 @@ import {
 import { TrendBadge } from '@/components/trend-badge';
 import { MiniSparkline } from '@/components/mini-sparkline';
 import { SortableTable, type TableColumn } from '@/components/sortable-table';
+import { HealthHero } from '@/components/health-hero';
 
 interface DashboardClientProps {
   snapshot: DashboardSnapshot;
@@ -489,6 +490,20 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
 
   return (
     <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
+      {/* Top System Health Score & Failover Mode Bar */}
+      <HealthHero
+        health={snapshot.health}
+        failover={snapshot.failover}
+        upMonitors={snapshot.uptime.upCount}
+        totalMonitors={snapshot.uptime.monitors.length}
+        runningWorkloads={snapshot.coolify.runningResources}
+        totalWorkloads={snapshot.coolify.totalResources}
+        reachableNodes={
+          snapshot.coolify.groups.filter((g) => g.instance.reachable).length
+        }
+        totalNodes={snapshot.coolify.groups.length}
+      />
+
       {/* Attention / Incidents Banner (Quiet by default when healthy) */}
       {snapshot.incidents.length > 0 && (
         <section

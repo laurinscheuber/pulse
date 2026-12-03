@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "ops:status": "node scripts/ops-deploy.mjs status",
+    "ops:deploy": "node scripts/ops-deploy.mjs deploy"
   },
   "dependencies": {
     "@googleapis/searchconsole": "^11.0.1",
