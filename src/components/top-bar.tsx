@@ -6,28 +6,29 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LogOut,
   RefreshCw,
-  Server,
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
 import type { AlertChannelConfig } from '@/lib/clients/ntfy';
+import type { FailoverStatusSummary } from '@/lib/failover';
 import { formatRelativeTime } from '@/lib/format';
 import { PulseLogo } from '@/components/pulse-logo';
 import { InstallAppButton } from '@/components/install-app-button';
+import { NodeSwitcher } from '@/components/node-switcher';
 import { SettingsMenu } from '@/components/settings-menu';
 
 interface TopBarProps {
   nodeName: string;
   lastSyncAt: string | null;
   alertChannels?: AlertChannelConfig;
-  failoverMode?: string;
+  failover?: FailoverStatusSummary;
 }
 
 export function TopBar({
   nodeName,
   lastSyncAt,
   alertChannels,
-  failoverMode,
+  failover,
 }: TopBarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -108,34 +109,11 @@ export function TopBar({
             <span className="text-sm font-semibold tracking-tight">Pulse</span>
           </Link>
 
-          <a
-            href="/api/health"
-            target="_blank"
-            rel="noopener noreferrer"
-            title={`Active node: ${nodeName} — click to inspect /api/health`}
-            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors sm:inline-flex ${
-              failoverMode === 'failover_active'
-                ? 'border-amber-500/45 bg-amber-500/12 text-accent-amber'
-                : 'border-subtle bg-surface text-ink-secondary hover:border-strong hover:text-ink'
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                failoverMode === 'failover_active'
-                  ? 'bg-amber-500 animate-pulse'
-                  : 'bg-emerald-500'
-              }`}
-              aria-hidden="true"
-            />
-            <Server className="h-3 w-3 opacity-70" aria-hidden="true" />
-            <span>
-              {failoverMode === 'failover_active'
-                ? 'Failover · Mac mini'
-                : failoverMode === 'normal'
-                  ? 'Normal · VPS'
-                  : nodeName}
-            </span>
-          </a>
+          <NodeSwitcher
+            failover={failover}
+            nodeName={nodeName}
+            variant="topbar"
+          />
 
           <nav aria-label="Primary sections" className="hidden items-center gap-1 md:flex">
             <Link

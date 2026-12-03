@@ -17,7 +17,7 @@ export default async function HomePage() {
         nodeName={snapshot.nodeName}
         lastSyncAt={snapshot.lastSyncAt}
         alertChannels={snapshot.alertChannels}
-        failoverMode={snapshot.failover.mode}
+        failover={snapshot.failover}
       />
       <DashboardClient snapshot={snapshot} />
     </div>

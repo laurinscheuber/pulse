@@ -1,13 +1,7 @@
-import {
-  CheckCircle2,
-  ExternalLink,
-  Server,
-  ShieldAlert,
-  ShieldCheck,
-  Zap,
-} from 'lucide-react';
+import { ExternalLink, Zap } from 'lucide-react';
 import type { FailoverStatusSummary } from '@/lib/failover';
 import type { HealthScoreSummary } from '@/lib/queries';
+import { NodeSwitcher } from '@/components/node-switcher';
 
 interface HealthHeroProps {
   health: HealthScoreSummary;
@@ -63,55 +57,28 @@ export function HealthHero({
               scoreText: 'text-accent-rose',
             };
 
-  const modePill = (() => {
+  const modeSub = (() => {
     switch (failover.mode) {
       case 'normal':
-        return {
-          icon: ShieldCheck,
-          label: 'Normal Mode · VPS Primary',
-          sub: `Mac mini standby ready${
-            failover.failover.latencyMs !== null
-              ? ` (${failover.failover.latencyMs}ms)`
-              : ''
-          }`,
-          pillClass: 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald',
-        };
+        return `Mac mini standby ready${
+          failover.failover.latencyMs !== null
+            ? ` (${failover.failover.latencyMs}ms)`
+            : ''
+        }`;
       case 'failover_active':
-        return {
-          icon: Zap,
-          label: 'FAILOVER ACTIVE · Mac mini',
-          sub: `Primary VPS unreachable (${failover.primary.error ?? 'down'})`,
-          pillClass: 'border-amber-500/45 bg-amber-500/15 text-accent-amber',
-        };
+        return `Primary VPS unreachable (${failover.primary.error ?? 'down'})`;
       case 'degraded_standby':
-        return {
-          icon: ShieldAlert,
-          label: 'Primary VPS · Standby Offline',
-          sub: `Mac mini failover unreachable (${failover.failover.error ?? 'offline'})`,
-          pillClass: 'border-amber-500/35 bg-amber-500/10 text-accent-amber',
-        };
+        return `Mac mini failover unreachable (${failover.failover.error ?? 'offline'})`;
       case 'failover_standby_direct':
-        return {
-          icon: Server,
-          label: 'Direct Standby · Mac mini',
-          sub: `Primary VPS healthy${
-            failover.primary.latencyMs !== null
-              ? ` (${failover.primary.latencyMs}ms)`
-              : ''
-          }`,
-          pillClass: 'border-sky-500/35 bg-sky-500/10 text-accent-sky',
-        };
+        return `Primary VPS healthy${
+          failover.primary.latencyMs !== null
+            ? ` (${failover.primary.latencyMs}ms)`
+            : ''
+        }`;
       default:
-        return {
-          icon: CheckCircle2,
-          label: `Standalone · ${failover.currentNode}`,
-          sub: 'Single-node mode',
-          pillClass: 'border-subtle bg-elevated text-ink-secondary',
-        };
+        return 'Single-node mode';
     }
   })();
-
-  const ModeIcon = modePill.icon;
 
   return (
     <section
@@ -213,21 +180,15 @@ export function HealthHero({
           </div>
         </div>
 
-        {/* Right: Failover Routing Mode Pill */}
+        {/* Right: Failover Routing Mode Switcher */}
         <div className="flex flex-col items-start gap-1 sm:items-end">
-          <a
-            href="/_failover/status"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Inspect live Cloudflare failover diagnostics"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-opacity hover:opacity-90 ${modePill.pillClass}`}
-          >
-            <ModeIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{modePill.label}</span>
-            <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
-          </a>
+          <NodeSwitcher
+            failover={failover}
+            nodeName={failover.currentNode}
+            variant="hero"
+          />
           <span className="font-mono text-[11px] text-ink-muted">
-            {modePill.sub}
+            {modeSub}
           </span>
         </div>
       </div>
