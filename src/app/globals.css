@@ -179,12 +179,9 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
-/* Scrollspy navigation: native CSS scroll-target-group + IntersectionObserver fallback */
-.scrollspy-nav {
-  scroll-target-group: auto;
-}
-
-.scrollspy-nav a:is(:target-current, .target-current) {
+/* Active section indicator in TopBar navigation (not color-only: pill + bottom accent) */
+.scrollspy-nav a[aria-current="true"],
+.scrollspy-nav a[aria-current="page"] {
   background-color: var(--bg-elevated);
   color: var(--text-primary);
   font-weight: 600;

@@ -44,6 +44,11 @@ export function TopBar({
   const router = useRouter();
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
+  const manualPickLockUntilRef = useRef<number>(0);
+  const lastScrollYRef = useRef<number>(0);
+  const [activeSection, setActiveSection] = useState<'fleet' | 'uptime' | 'seo'>(
+    'fleet'
+  );
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{
     type: 'ok' | 'warn' | 'error';
@@ -54,64 +59,65 @@ export function TopBar({
   const isHome = pathname === '/';
   const isSeo = pathname.startsWith('/seo');
 
-  // Scrollspy active section tracking (native CSS scroll-target-group + IntersectionObserver fallback)
+  // Click-aware scroll-spy: respects explicit tab clicks (even near bottom of short pages)
+  // and tracks whichever section header sits in the upper viewport while scrolling manually.
   useEffect(() => {
-    if (!isHome || !navRef.current) return;
-    const nav = navRef.current;
-    const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a[data-section]'));
-    if (links.length === 0) return;
+    if (!isHome) return;
 
-    const supportsNative =
-      typeof CSS !== 'undefined' && CSS.supports('scroll-target-group: auto');
+    const computeVisibleSection = (): 'fleet' | 'uptime' | 'seo' => {
+      const headerOffset = 140;
+      let current: 'fleet' | 'uptime' | 'seo' = 'fleet';
+      for (const item of SECTION_LINKS) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= headerOffset) {
+          current = item.id;
+        }
+      }
+      return current;
+    };
 
-    if (supportsNative) {
-      const syncAriaCurrent = () => {
-        const currentLink = nav.querySelector('a:target-current');
-        links.forEach((link) => {
-          const active = link === currentLink;
-          link.setAttribute('aria-current', active ? 'true' : 'false');
-        });
-      };
-      syncAriaCurrent();
-      document.addEventListener('scrollend', syncAriaCurrent);
-      window.addEventListener('hashchange', syncAriaCurrent);
-      return () => {
-        document.removeEventListener('scrollend', syncAriaCurrent);
-        window.removeEventListener('hashchange', syncAriaCurrent);
-      };
-    }
+    const syncFromHashOrScroll = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'fleet' || hash === 'uptime' || hash === 'seo') {
+        setActiveSection(hash);
+      } else {
+        setActiveSection(computeVisibleSection());
+      }
+    };
 
-    // Fallback for Safari / Firefox via IntersectionObserver
-    const setActiveId = (activeId: string) => {
-      links.forEach((link) => {
-        const isActive = link.dataset.section === activeId;
-        link.classList.toggle('target-current', isActive);
-        link.setAttribute('aria-current', isActive ? 'true' : 'false');
+    syncFromHashOrScroll();
+    lastScrollYRef.current = window.scrollY;
+
+    let rafId = 0;
+    const onScroll = () => {
+      if (Date.now() < manualPickLockUntilRef.current) {
+        lastScrollYRef.current = window.scrollY;
+        return;
+      }
+      // Only re-evaluate when user actually scrolled meaningfully
+      if (Math.abs(window.scrollY - lastScrollYRef.current) < 8) return;
+      lastScrollYRef.current = window.scrollY;
+
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        setActiveSection(computeVisibleSection());
       });
     };
 
-    const sections = SECTION_LINKS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => Boolean(el)
-    );
-    if (sections.length === 0) return;
+    const onHashChange = () => {
+      manualPickLockUntilRef.current = Date.now() + 800;
+      syncFromHashOrScroll();
+    };
 
-    // Default active section on initial load
-    setActiveId(window.location.hash.replace('#', '') || sections[0].id);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target.id) {
-          setActiveId(visible[0].target.id);
-        }
-      },
-      { rootMargin: '-22% 0px -62% 0px', threshold: 0 }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, [isHome]);
 
   const handleSyncNow = useCallback(async () => {
@@ -198,11 +204,17 @@ export function TopBar({
           {SECTION_LINKS.map((item) => {
             const isSeoPageActive = isSeo && item.id === 'seo';
             if (isHome) {
+              const isActive = activeSection === item.id;
               return (
                 <a
                   key={item.id}
                   href={`#${item.id}`}
                   data-section={item.id}
+                  aria-current={isActive ? 'true' : undefined}
+                  onClick={() => {
+                    manualPickLockUntilRef.current = Date.now() + 900;
+                    setActiveSection(item.id);
+                  }}
                   className="rounded-md px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated/80 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
                 >
                   {item.label}
