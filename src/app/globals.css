@@ -154,6 +154,10 @@
   }
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   background-color: var(--bg-canvas);
@@ -161,6 +165,30 @@ body {
   min-height: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Native <dialog> modal scroll containment & backdrop (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(9, 9, 11, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* Scrollspy navigation: native CSS scroll-target-group + IntersectionObserver fallback */
+.scrollspy-nav {
+  scroll-target-group: auto;
+}
+
+.scrollspy-nav a:is(:target-current, .target-current) {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--border-subtle), inset 0 -2px 0 0 var(--accent-sky);
 }
 
 .tabular-nums {

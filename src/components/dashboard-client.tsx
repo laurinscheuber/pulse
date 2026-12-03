@@ -4,21 +4,20 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   Activity,
-  AlertTriangle,
-  Box,
+  ChevronDown,
   ChevronRight,
-  Clock,
   ExternalLink,
   Globe,
   Info,
   Layers,
-  MousePointerClick,
   Search,
   Server,
   ShieldAlert,
   ShieldCheck,
+  Star,
   Terminal,
   X,
+  Zap,
 } from 'lucide-react';
 import type {
   DashboardSnapshot,
@@ -26,6 +25,7 @@ import type {
   SeoPeriodDays,
   UptimeMonitorView,
 } from '@/lib/queries';
+import { buildUnifiedFleet, type FleetProject } from '@/lib/fleet';
 import {
   formatCompactNumber,
   formatFullNumber,
@@ -36,8 +36,10 @@ import {
 } from '@/lib/format';
 import {
   PREFS_CHANGE_EVENT,
+  readCriticalOverrides,
   readStoredSeoPeriod,
   saveSeoPeriod,
+  toggleCriticalProject,
 } from '@/lib/preferences';
 import { TrendBadge } from '@/components/trend-badge';
 import { MiniSparkline } from '@/components/mini-sparkline';
@@ -48,8 +50,9 @@ interface DashboardClientProps {
   snapshot: DashboardSnapshot;
 }
 
-type CoolifyFilter = 'all' | 'issues' | 'running' | 'application' | 'service';
+type FleetFilter = 'critical' | 'all' | 'vps' | 'mac' | 'issues';
 const PERIOD_OPTIONS: SeoPeriodDays[] = [7, 28, 90];
+const EMPTY_OVERRIDES: Record<string, boolean> = {};
 
 function subscribePrefs(callback: () => void) {
   window.addEventListener(PREFS_CHANGE_EVENT, callback);
@@ -60,18 +63,32 @@ function subscribePrefs(callback: () => void) {
   };
 }
 
-function CoolifyStatusPill({
+function ContainerStatusPill({
   status,
+  hasNoHealthcheck,
   rawStatus,
 }: {
   status: string;
+  hasNoHealthcheck: boolean;
   rawStatus: string;
 }) {
+  if (status === 'running' && hasNoHealthcheck) {
+    return (
+      <span
+        title={`Raw status: ${rawStatus} — add a Docker healthcheck to monitor process health`}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/8 px-2 py-0.5 text-[11px] font-medium text-accent-amber"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+        Running · No check
+      </span>
+    );
+  }
+
   const styles: Record<string, { dot: string; badge: string; label: string }> = {
     running: {
       dot: 'bg-emerald-500',
       badge: 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald',
-      label: 'Running',
+      label: 'Healthy',
     },
     restarting: {
       dot: 'bg-amber-500 animate-pulse',
@@ -157,166 +174,308 @@ function uptimeTone(pct: number): string {
 
 export function DashboardClient({ snapshot }: DashboardClientProps) {
   const [dismissedMockNotice, setDismissedMockNotice] = useState(false);
-  const [coolifyFilter, setCoolifyFilter] = useState<CoolifyFilter>('all');
-  const [coolifySearch, setCoolifySearch] = useState('');
+  const [fleetFilter, setFleetFilter] = useState<FleetFilter>('critical');
+  const [fleetSearch, setFleetSearch] = useState('');
 
   const seoPeriod = useSyncExternalStore<SeoPeriodDays>(
     subscribePrefs,
     readStoredSeoPeriod,
     () => 28
   );
+  const criticalOverrides = useSyncExternalStore<Record<string, boolean>>(
+    subscribePrefs,
+    readCriticalOverrides,
+    () => EMPTY_OVERRIDES
+  );
+
+  const fleet = useMemo(
+    () =>
+      buildUnifiedFleet({
+        groups: snapshot.coolify.groups,
+        monitors: snapshot.uptime.monitors,
+        seoProperties: snapshot.seo.properties,
+        failover: snapshot.failover,
+      }),
+    [
+      snapshot.coolify.groups,
+      snapshot.uptime.monitors,
+      snapshot.seo.properties,
+      snapshot.failover,
+    ]
+  );
+
+  const isCriticalProject = useMemo(() => {
+    return (item: FleetProject) =>
+      criticalOverrides[item.key] !== undefined
+        ? criticalOverrides[item.key]
+        : item.isDefaultCritical;
+  }, [criticalOverrides]);
+
+  const fleetCounts = useMemo(() => {
+    let critical = 0;
+    let vps = 0;
+    let mac = 0;
+    let issues = 0;
+    for (const item of fleet) {
+      if (isCriticalProject(item)) critical += 1;
+      if (item.hosts.some((h) => h.instanceRole === 'primary')) vps += 1;
+      if (item.hosts.some((h) => h.instanceRole !== 'primary')) mac += 1;
+      if (
+        item.overallStatus !== 'running' ||
+        item.uptime?.statusLabel === 'down' ||
+        item.uptime?.statusLabel === 'seems_down'
+      ) {
+        issues += 1;
+      }
+    }
+    return { critical, all: fleet.length, vps, mac, issues };
+  }, [fleet, isCriticalProject]);
+
+  const filteredFleet = useMemo(() => {
+    const q = fleetSearch.trim().toLowerCase();
+    return fleet.filter((item) => {
+      if (fleetFilter === 'critical' && !isCriticalProject(item)) return false;
+      if (
+        fleetFilter === 'vps' &&
+        !item.hosts.some((h) => h.instanceRole === 'primary')
+      ) {
+        return false;
+      }
+      if (
+        fleetFilter === 'mac' &&
+        !item.hosts.some((h) => h.instanceRole !== 'primary')
+      ) {
+        return false;
+      }
+      if (
+        fleetFilter === 'issues' &&
+        item.overallStatus === 'running' &&
+        item.uptime?.statusLabel !== 'down' &&
+        item.uptime?.statusLabel !== 'seems_down'
+      ) {
+        return false;
+      }
+
+      if (!q) return true;
+      return (
+        item.displayName.toLowerCase().includes(q) ||
+        (item.hostname ?? '').toLowerCase().includes(q) ||
+        item.hosts.some((h) => h.instanceName.toLowerCase().includes(q)) ||
+        item.activeOrigin.label.toLowerCase().includes(q)
+      );
+    });
+  }, [fleet, fleetFilter, fleetSearch, isCriticalProject]);
 
   const activeMockSources = useMemo(() => {
     const items: string[] = [];
-    if (snapshot.mockModules.gsc) items.push('GSC (GSC_SERVICE_ACCOUNT_BASE64)');
-    if (snapshot.mockModules.coolify) items.push('Coolify (COOLIFY_INSTANCES_JSON)');
-    if (snapshot.mockModules.uptimerobot) items.push('UptimeRobot (UPTIMEROBOT_API_KEY)');
+    if (snapshot.mockModules.gsc) items.push('GSC');
+    if (snapshot.mockModules.coolify) items.push('Coolify');
+    if (snapshot.mockModules.uptimerobot) items.push('UptimeRobot');
     return items;
   }, [snapshot.mockModules]);
 
   const activeTotals = snapshot.seo.totals[seoPeriod];
   const criticalIncidents = snapshot.incidents.filter((i) => i.severity === 'critical');
   const warningIncidents = snapshot.incidents.filter((i) => i.severity === 'warning');
-  const coolifyIssueCount =
-    snapshot.coolify.stoppedResources + snapshot.coolify.restartingResources;
 
-  const seoColumns = useMemo<TableColumn<GscPropertyOverview>[]>(
+  const fleetColumns = useMemo<TableColumn<FleetProject>[]>(
     () => [
       {
         key: 'displayName',
-        label: 'Property',
+        label: 'Project',
         sortable: true,
         sortType: 'string',
         isRowHeader: true,
         sortValue: (row) => row.displayName,
-        render: (row) => (
-          <Link
-            href={`/seo/${row.id}`}
-            className="group flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent-sky"
-          >
-            <Globe className="h-3.5 w-3.5 shrink-0 text-ink-muted group-hover:text-accent-sky" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <span className="flex items-center gap-1 truncate font-medium text-ink group-hover:text-accent-sky">
-                <span className="truncate">{row.displayName}</span>
-                <ChevronRight
-                  className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-sky"
+        render: (row) => {
+          const pinned = isCriticalProject(row);
+          return (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleCriticalProject(row.key, !pinned)}
+                aria-label={
+                  pinned
+                    ? `Unpin ${row.displayName} from Critical`
+                    : `Pin ${row.displayName} to Critical`
+                }
+                title={pinned ? 'Business-critical (click to unpin)' : 'Pin to Critical'}
+                className={`shrink-0 rounded p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                  pinned
+                    ? 'text-accent-amber hover:opacity-80'
+                    : 'text-ink-muted/35 hover:text-ink-secondary'
+                }`}
+              >
+                <Star
+                  className="h-3.5 w-3.5"
+                  fill={pinned ? 'currentColor' : 'none'}
                   aria-hidden="true"
                 />
-              </span>
-              <span className="block truncate font-mono text-[10px] text-ink-muted">
-                {row.siteUrl}
-              </span>
-            </div>
-          </Link>
-        ),
-      },
-      {
-        key: 'clicks',
-        label: `Clicks (${seoPeriod}d)`,
-        align: 'right',
-        sortable: true,
-        sortType: 'number',
-        sortValue: (row) => row.summaries[seoPeriod].clicks,
-        render: (row) => {
-          const s = row.summaries[seoPeriod];
-          return (
-            <div className="inline-flex flex-col items-end gap-0.5 tabular-nums">
-              <span className="font-mono font-medium text-ink">
-                {formatFullNumber(s.clicks)}
-              </span>
-              <TrendBadge delta={s.clicksDeltaPct} compact />
-            </div>
-          );
-        },
-      },
-      {
-        key: 'impressions',
-        label: 'Impressions',
-        align: 'right',
-        sortable: true,
-        sortType: 'number',
-        sortValue: (row) => row.summaries[seoPeriod].impressions,
-        render: (row) => {
-          const s = row.summaries[seoPeriod];
-          return (
-            <div className="inline-flex flex-col items-end gap-0.5 tabular-nums">
-              <span className="font-mono text-ink-secondary">
-                {formatCompactNumber(s.impressions)}
-              </span>
-              <TrendBadge delta={s.impressionsDeltaPct} compact />
-            </div>
-          );
-        },
-      },
-      {
-        key: 'ctr',
-        label: 'CTR',
-        align: 'right',
-        sortable: true,
-        sortType: 'number',
-        sortValue: (row) => row.summaries[seoPeriod].ctr,
-        render: (row) => {
-          const s = row.summaries[seoPeriod];
-          return (
-            <div className="inline-flex flex-col items-end gap-0.5 tabular-nums">
-              <span className="font-mono text-ink-secondary">
-                {formatPercent(s.ctr)}
-              </span>
-              <TrendBadge delta={s.ctrDeltaPct} compact />
+              </button>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    title={row.rawNames.join(' · ')}
+                    className="truncate font-medium text-ink"
+                  >
+                    {row.displayName}
+                  </span>
+                  {row.resourceType === 'service' && (
+                    <span className="rounded border border-subtle bg-inset px-1 py-0.2 font-mono text-[9px] uppercase text-ink-muted">
+                      DB/Svc
+                    </span>
+                  )}
+                  {row.primaryUrl && (
+                    <a
+                      href={row.primaryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open ${row.displayName}`}
+                      className="shrink-0 text-ink-muted hover:text-accent-sky"
+                    >
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
+                  {row.seoProperty && (
+                    <Link
+                      href={`/seo/${row.seoProperty.id}`}
+                      title={`View SEO analytics for ${row.seoProperty.displayName}`}
+                      aria-label={`SEO details for ${row.displayName}`}
+                      className="shrink-0 rounded px-1 py-0.2 font-mono text-[9px] text-accent-violet hover:bg-elevated"
+                    >
+                      SEO
+                    </Link>
+                  )}
+                </div>
+                {row.hostname && (
+                  <span className="block max-w-[260px] truncate font-mono text-[10px] text-ink-muted">
+                    {row.hostname}
+                  </span>
+                )}
+              </div>
             </div>
           );
         },
       },
       {
-        key: 'position',
-        label: 'Avg. Pos',
-        align: 'right',
+        key: 'hosts',
+        label: 'Hosted On',
         sortable: true,
         sortType: 'number',
-        sortValue: (row) => row.summaries[seoPeriod].avgPosition,
-        render: (row) => {
-          const s = row.summaries[seoPeriod];
-          return (
-            <div className="inline-flex flex-col items-end gap-0.5 tabular-nums">
-              <span className="font-mono text-ink-secondary">
-                {formatPosition(s.avgPosition)}
-              </span>
-              <TrendBadge
-                delta={s.positionDelta}
-                suffix=""
-                invertPolarity
-                compact
-              />
-            </div>
-          );
-        },
-      },
-      {
-        key: 'trend',
-        label: `${seoPeriod}d Trend`,
-        align: 'right',
+        sortValue: (row) => (row.isDualNode ? 2 : row.hosts[0]?.instanceRole === 'primary' ? 1 : 0),
         render: (row) => (
-          <Link
-            href={`/seo/${row.id}`}
-            aria-label={`Inspect ${row.displayName} SEO details`}
-            className="inline-flex items-center justify-end"
-          >
-            <MiniSparkline
-              values={row.sparklines[seoPeriod].map((pt) => pt.clicks)}
-              color={
-                (row.summaries[seoPeriod].clicksDeltaPct ?? 0) >= 0
-                  ? '#0ea5e9'
-                  : '#f43f5e'
-              }
-              width={76}
-              height={22}
-              ariaLabel={`${seoPeriod}-day clicks sparkline for ${row.displayName}`}
-            />
-          </Link>
+          <div className="flex flex-wrap items-center gap-1">
+            {row.hosts.map((h) => {
+              const isPrimary = h.instanceRole === 'primary';
+              return (
+                <span
+                  key={h.resourceId}
+                  title={`${h.instanceName}: ${h.rawStatus}`}
+                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] ${
+                    isPrimary
+                      ? 'border-subtle bg-elevated text-ink-secondary'
+                      : 'border-sky-500/25 bg-sky-500/8 text-accent-sky'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      h.status === 'running'
+                        ? 'bg-emerald-500'
+                        : h.status === 'restarting'
+                          ? 'bg-amber-500'
+                          : 'bg-rose-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {isPrimary ? 'VPS' : 'Mac mini'}
+                </span>
+              );
+            })}
+            {row.isDualNode && (
+              <span
+                title="Active-Passive Failover configured"
+                className="inline-flex items-center gap-0.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-medium text-accent-emerald"
+              >
+                <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+                HA
+              </span>
+            )}
+          </div>
         ),
+      },
+      {
+        key: 'activeOrigin',
+        label: 'Serving From',
+        sortable: true,
+        sortType: 'string',
+        sortValue: (row) => row.activeOrigin.label,
+        render: (row) =>
+          row.activeOrigin.isFailoverActive ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-accent-amber">
+              <Zap className="h-3 w-3 animate-pulse" aria-hidden="true" />
+              Mac mini (Failover)
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-secondary">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  row.activeOrigin.role === 'primary' ? 'bg-emerald-500' : 'bg-sky-500'
+                }`}
+                aria-hidden="true"
+              />
+              {row.activeOrigin.label}
+            </span>
+          ),
+      },
+      {
+        key: 'overallStatus',
+        label: 'Container',
+        sortable: true,
+        sortType: 'string',
+        sortValue: (row) => row.overallStatus,
+        render: (row) => (
+          <ContainerStatusPill
+            status={row.overallStatus}
+            hasNoHealthcheck={row.hasNoHealthcheck}
+            rawStatus={row.hosts.map((h) => `${h.instanceName}: ${h.rawStatus}`).join(' | ')}
+          />
+        ),
+      },
+      {
+        key: 'uptime',
+        label: 'Uptime & Ping',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.uptime?.uptime30d ?? -1,
+        render: (row) => {
+          if (!row.uptime) {
+            return (
+              <span className="font-mono text-[11px] text-ink-muted">—</span>
+            );
+          }
+          const up = row.uptime;
+          return (
+            <div className="inline-flex items-center justify-end gap-2 font-mono text-[11px] tabular-nums">
+              <span
+                className={`font-medium ${
+                  up.statusLabel === 'down'
+                    ? 'text-accent-rose'
+                    : uptimeTone(up.uptime30d)
+                }`}
+              >
+                {formatUptimePercent(up.uptime30d)}
+              </span>
+              {up.avgResponseTimeMs !== null && (
+                <span className="text-ink-muted">{up.avgResponseTimeMs}ms</span>
+              )}
+            </div>
+          );
+        },
       },
     ],
-    [seoPeriod]
+    [isCriticalProject]
   );
 
   const uptimeColumns = useMemo<TableColumn<UptimeMonitorView>[]>(
@@ -329,26 +488,21 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         isRowHeader: true,
         sortValue: (row) => row.friendlyName,
         render: (row) => (
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate font-medium text-ink">
-                {row.friendlyName}
-              </span>
-              {row.url && (
-                <a
-                  href={row.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Open ${row.friendlyName}`}
-                  className="text-ink-muted hover:text-accent-sky"
-                >
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-            <span className="block max-w-[240px] truncate font-mono text-[10px] text-ink-muted">
-              {row.url}
+          <div className="flex items-center gap-1.5">
+            <span className="truncate font-medium text-ink">
+              {row.friendlyName}
             </span>
+            {row.url && (
+              <a
+                href={row.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open ${row.friendlyName}`}
+                className="shrink-0 text-ink-muted hover:text-accent-sky"
+              >
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
           </div>
         ),
       },
@@ -423,7 +577,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
           <span
             title={
               row.uptimeAllTime > 0
-                ? `All-Time Uptime: ${formatUptimePercent(row.uptimeAllTime)}`
+                ? `All-Time: ${formatUptimePercent(row.uptimeAllTime)}`
                 : undefined
             }
             className={`font-mono font-medium tabular-nums ${uptimeTone(row.uptime365d || row.uptime30d)}`}
@@ -434,27 +588,27 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
       },
       {
         key: 'avgResponseTimeMs',
-        label: 'Latency',
+        label: 'Ping',
         align: 'right',
         sortable: true,
         sortType: 'number',
         sortValue: (row) => row.avgResponseTimeMs ?? 999999,
         render: (row) => (
           <span className="font-mono text-ink-secondary tabular-nums">
-            {row.avgResponseTimeMs !== null ? `${row.avgResponseTimeMs} ms` : '—'}
+            {row.avgResponseTimeMs !== null ? `${row.avgResponseTimeMs}ms` : '—'}
           </span>
         ),
       },
       {
         key: 'sparkline',
-        label: '24h Ping',
+        label: '24h',
         align: 'right',
         render: (row) => (
           <MiniSparkline
             values={row.responseTimes.map((pt) => pt.value)}
             color={row.statusLabel === 'up' ? '#10b981' : '#f59e0b'}
-            width={68}
-            height={20}
+            width={64}
+            height={18}
             ariaLabel={`24-hour latency sparkline for ${row.friendlyName}`}
           />
         ),
@@ -463,39 +617,146 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
     []
   );
 
-  const filteredCoolifyGroups = useMemo(() => {
-    const query = coolifySearch.trim().toLowerCase();
-    return snapshot.coolify.groups.map((group) => {
-      const resources = group.resources.filter((res) => {
-        if (coolifyFilter === 'issues') {
-          if (res.status === 'running') return false;
-        } else if (coolifyFilter === 'running') {
-          if (res.status !== 'running') return false;
-        } else if (coolifyFilter === 'application') {
-          if (res.resourceType !== 'application') return false;
-        } else if (coolifyFilter === 'service') {
-          if (res.resourceType !== 'service') return false;
-        }
-
-        if (!query) return true;
-        return (
-          res.name.toLowerCase().includes(query) ||
-          (res.fqdn ?? '').toLowerCase().includes(query) ||
-          res.rawStatus.toLowerCase().includes(query)
-        );
-      });
-      return { ...group, filteredResources: resources };
-    });
-  }, [coolifyFilter, coolifySearch, snapshot.coolify.groups]);
+  const seoColumns = useMemo<TableColumn<GscPropertyOverview>[]>(
+    () => [
+      {
+        key: 'displayName',
+        label: 'Property',
+        sortable: true,
+        sortType: 'string',
+        isRowHeader: true,
+        sortValue: (row) => row.displayName,
+        render: (row) => (
+          <Link
+            href={`/seo/${row.id}`}
+            className="group flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-accent-sky"
+          >
+            <Globe
+              className="h-3.5 w-3.5 shrink-0 text-ink-muted group-hover:text-accent-sky"
+              aria-hidden="true"
+            />
+            <span className="truncate font-medium text-ink group-hover:text-accent-sky">
+              {row.displayName}
+            </span>
+            <ChevronRight
+              className="h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-sky"
+              aria-hidden="true"
+            />
+          </Link>
+        ),
+      },
+      {
+        key: 'clicks',
+        label: `Clicks (${seoPeriod}d)`,
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.summaries[seoPeriod].clicks,
+        render: (row) => {
+          const s = row.summaries[seoPeriod];
+          return (
+            <div className="inline-flex items-center justify-end gap-2 tabular-nums">
+              <span className="font-mono font-medium text-ink">
+                {formatFullNumber(s.clicks)}
+              </span>
+              <TrendBadge delta={s.clicksDeltaPct} compact />
+            </div>
+          );
+        },
+      },
+      {
+        key: 'impressions',
+        label: 'Impr.',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.summaries[seoPeriod].impressions,
+        render: (row) => {
+          const s = row.summaries[seoPeriod];
+          return (
+            <div className="inline-flex items-center justify-end gap-2 tabular-nums">
+              <span className="font-mono text-ink-secondary">
+                {formatCompactNumber(s.impressions)}
+              </span>
+              <TrendBadge delta={s.impressionsDeltaPct} compact />
+            </div>
+          );
+        },
+      },
+      {
+        key: 'ctr',
+        label: 'CTR',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.summaries[seoPeriod].ctr,
+        render: (row) => (
+          <span className="font-mono text-ink-secondary tabular-nums">
+            {formatPercent(row.summaries[seoPeriod].ctr)}
+          </span>
+        ),
+      },
+      {
+        key: 'position',
+        label: 'Pos.',
+        align: 'right',
+        sortable: true,
+        sortType: 'number',
+        sortValue: (row) => row.summaries[seoPeriod].avgPosition,
+        render: (row) => {
+          const s = row.summaries[seoPeriod];
+          return (
+            <div className="inline-flex items-center justify-end gap-1.5 tabular-nums">
+              <span className="font-mono text-ink-secondary">
+                {formatPosition(s.avgPosition)}
+              </span>
+              <TrendBadge
+                delta={s.positionDelta}
+                suffix=""
+                invertPolarity
+                compact
+              />
+            </div>
+          );
+        },
+      },
+      {
+        key: 'trend',
+        label: `${seoPeriod}d`,
+        align: 'right',
+        render: (row) => (
+          <Link
+            href={`/seo/${row.id}`}
+            aria-label={`Inspect ${row.displayName} SEO details`}
+            className="inline-flex items-center justify-end"
+          >
+            <MiniSparkline
+              values={row.sparklines[seoPeriod].map((pt) => pt.clicks)}
+              color={
+                (row.summaries[seoPeriod].clicksDeltaPct ?? 0) >= 0
+                  ? '#0ea5e9'
+                  : '#f43f5e'
+              }
+              width={68}
+              height={18}
+              ariaLabel={`${seoPeriod}-day clicks sparkline for ${row.displayName}`}
+            />
+          </Link>
+        ),
+      },
+    ],
+    [seoPeriod]
+  );
 
   return (
-    <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
-      {/* Top System Health Score & Failover Mode Bar */}
+    <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-4 sm:px-6">
+      {/* Compact Top Health & Failover Strip */}
       <HealthHero
         health={snapshot.health}
         failover={snapshot.failover}
         upMonitors={snapshot.uptime.upCount}
         totalMonitors={snapshot.uptime.monitors.length}
+        avgUptime365d={snapshot.uptime.avgUptime365d}
         runningWorkloads={snapshot.coolify.runningResources}
         totalWorkloads={snapshot.coolify.totalResources}
         reachableNodes={
@@ -504,12 +765,12 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         totalNodes={snapshot.coolify.groups.length}
       />
 
-      {/* Attention / Incidents Banner (Quiet by default when healthy) */}
+      {/* Active Incidents Banner (only rendered when something is actually wrong) */}
       {snapshot.incidents.length > 0 && (
         <section
           role="alert"
           aria-label="Active incidents"
-          className={`rounded-xl border px-4 py-3 text-xs ${
+          className={`rounded-xl border px-4 py-2.5 text-xs ${
             criticalIncidents.length > 0
               ? 'border-rose-500/35 bg-rose-500/10 text-accent-rose'
               : 'border-amber-500/35 bg-amber-500/10 text-accent-amber'
@@ -520,10 +781,10 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
               <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 {criticalIncidents.length > 0
-                  ? `${criticalIncidents.length} critical incident${criticalIncidents.length > 1 ? 's' : ''}`
-                  : `${warningIncidents.length} service warning${warningIncidents.length > 1 ? 's' : ''}`}
+                  ? `${criticalIncidents.length} critical`
+                  : `${warningIncidents.length} warning`}
                 {criticalIncidents.length > 0 && warningIncidents.length > 0
-                  ? ` · ${warningIncidents.length} warning${warningIncidents.length > 1 ? 's' : ''}`
+                  ? ` · ${warningIncidents.length} warning`
                   : ''}
               </span>
             </div>
@@ -531,173 +792,291 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
               {snapshot.incidents.slice(0, 5).map((inc) => (
                 <a
                   key={inc.id}
-                  href={inc.href}
+                  href={inc.source === 'coolify' ? '#fleet' : inc.href}
                   onClick={() => {
-                    if (inc.source === 'coolify') setCoolifyFilter('issues');
+                    if (inc.source === 'coolify') setFleetFilter('issues');
                   }}
                   title={inc.detail}
-                  className="inline-flex items-center gap-1 rounded-md border border-current/25 bg-surface/70 px-2 py-0.5 font-mono text-[11px] hover:bg-surface"
+                  className="inline-flex items-center rounded-md border border-current/25 bg-surface/70 px-2 py-0.5 font-mono text-[11px] hover:bg-surface"
                 >
-                  <span>{inc.title}</span>
+                  {inc.title}
                 </a>
               ))}
-              {snapshot.incidents.length > 5 && (
-                <span className="font-mono text-[11px] opacity-80">
-                  +{snapshot.incidents.length - 5} more
-                </span>
-              )}
             </div>
           </div>
         </section>
       )}
 
       {activeMockSources.length > 0 && !dismissedMockNotice && (
-        <div className="flex items-start justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3.5 py-2.5 text-xs text-accent-amber">
-          <div className="flex items-start gap-2.5">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div>
-              <span className="font-medium">Mock fallback active: </span>
-              <span className="opacity-90">
-                {activeMockSources.join(' · ')}. Set the corresponding environment
-                variable and click <strong>Sync Now</strong> to switch to live API
-                data.
-              </span>
-            </div>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3.5 py-2 text-xs text-accent-amber">
+          <div className="flex items-center gap-2">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Mock mode: {activeMockSources.join(', ')}</span>
           </div>
           <button
             type="button"
             onClick={() => setDismissedMockNotice(true)}
-            aria-label="Dismiss mock data notice"
-            className="rounded p-0.5 opacity-75 hover:bg-amber-500/15 hover:opacity-100"
+            aria-label="Dismiss mock notice"
+            className="rounded p-0.5 opacity-75 hover:opacity-100"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* Top KPI Strip */}
+      {/* SECTION 1 (TOP): Unified Service Fleet & Servers */}
       <section
-        aria-label="Key metrics"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        id="fleet"
+        tabIndex={-1}
+        aria-labelledby="fleet-heading"
+        className="scroll-mt-18 space-y-3 focus:outline-none"
       >
-        <div className="rounded-xl border border-subtle bg-surface p-4">
-          <div className="flex items-center justify-between text-xs text-ink-secondary">
-            <span>Organic Clicks ({seoPeriod}d)</span>
-            <MousePointerClick className="h-4 w-4 text-accent-sky" aria-hidden="true" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <p className="font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums">
-              {formatFullNumber(activeTotals.clicks)}
-            </p>
-            <TrendBadge delta={activeTotals.clicksDeltaPct} />
-          </div>
-          <p className="mt-1.5 text-[11px] text-ink-muted">
-            vs. previous {seoPeriod}d across {snapshot.seo.properties.length} properties
-          </p>
+        {/* Compact Server Topology Cards (Click to filter Fleet by server) */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {snapshot.coolify.groups.map((group) => {
+            const isPrimary = group.instance.role === 'primary';
+            const filterKey: FleetFilter = isPrimary ? 'vps' : 'mac';
+            const isSelected = fleetFilter === filterKey;
+            const runningCount = group.resources.filter(
+              (r) => r.status === 'running'
+            ).length;
+            const allUp =
+              group.instance.reachable &&
+              runningCount === group.resources.length;
+            const isActiveOrigin =
+              (isPrimary && snapshot.failover.mode !== 'failover_active') ||
+              (!isPrimary && snapshot.failover.mode === 'failover_active');
+
+            return (
+              <button
+                key={group.instance.name}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() =>
+                  setFleetFilter((prev) =>
+                    prev === filterKey ? 'critical' : filterKey
+                  )
+                }
+                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                  isSelected
+                    ? 'border-accent-sky/70 bg-surface ring-1 ring-accent-sky/30'
+                    : 'border-subtle bg-surface hover:border-strong'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                      allUp
+                        ? 'border-emerald-500/25 bg-emerald-500/10 text-accent-emerald'
+                        : 'border-rose-500/30 bg-rose-500/10 text-accent-rose'
+                    }`}
+                  >
+                    <Server className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-ink">
+                        {group.instance.name}
+                      </span>
+                      <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
+                        {group.instance.role}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                      {isActiveOrigin
+                        ? isPrimary
+                          ? 'Active Primary'
+                          : 'Failover Active'
+                        : snapshot.failover.failover.ok
+                          ? `Standby · ${snapshot.failover.failover.latencyMs ?? 0}ms`
+                          : 'Standby Offline'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="shrink-0 text-right font-mono tabular-nums">
+                  <div className="text-sm font-semibold text-ink">
+                    {runningCount}
+                    <span className="font-normal text-ink-muted">
+                      /{group.resources.length}
+                    </span>
+                  </div>
+                  <div
+                    className={`text-[10px] ${
+                      allUp ? 'text-accent-emerald' : 'text-accent-rose'
+                    }`}
+                  >
+                    {allUp ? 'All healthy' : 'Check issues'}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-4">
-          <div className="flex items-center justify-between text-xs text-ink-secondary">
-            <span>Impressions &amp; CTR ({seoPeriod}d)</span>
-            <Search className="h-4 w-4 text-accent-violet" aria-hidden="true" />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <p className="font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums">
-              {formatCompactNumber(activeTotals.impressions)}
-            </p>
-            <TrendBadge delta={activeTotals.impressionsDeltaPct} />
-          </div>
-          <p className="mt-1.5 font-mono text-[11px] text-ink-secondary tabular-nums">
-            CTR {formatPercent(activeTotals.ctr)} &middot; Avg. Pos{' '}
-            {formatPosition(activeTotals.avgPosition)}
-          </p>
-        </div>
+        {/* Unified Project Matrix */}
+        <div className="overflow-hidden rounded-xl border border-subtle bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-subtle px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
+              <h2
+                id="fleet-heading"
+                className="text-sm font-semibold tracking-tight text-ink"
+              >
+                Projects &amp; Servers
+              </h2>
+            </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-4">
-          <div className="flex items-center justify-between text-xs text-ink-secondary">
-            <span>UptimeRobot Health</span>
-            <ShieldCheck
-              className={`h-4 w-4 ${
-                snapshot.uptime.downCount > 0
-                  ? 'text-accent-rose'
-                  : 'text-accent-emerald'
-              }`}
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <p className="font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums">
-              {snapshot.uptime.upCount}
-              <span className="text-base font-normal text-ink-muted">
-                /{snapshot.uptime.monitors.length}
-              </span>
-            </p>
-            <span
-              className={`font-mono text-xs font-medium tabular-nums ${uptimeTone(snapshot.uptime.avgUptime365d)}`}
-            >
-              {formatUptimePercent(snapshot.uptime.avgUptime365d)} (365d)
-            </span>
-          </div>
-          <p className="mt-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
-            30d avg: {formatUptimePercent(snapshot.uptime.avgUptime30d)} &middot;{' '}
-            {snapshot.uptime.avgResponseTimeMs !== null
-              ? `${snapshot.uptime.avgResponseTimeMs} ms`
-              : '—'}
-          </p>
-        </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Filter projects"
+                className="inline-flex flex-wrap rounded-lg border border-subtle bg-inset p-0.5 text-[11px]"
+              >
+                {(
+                  [
+                    { id: 'critical', label: `Critical (${fleetCounts.critical})` },
+                    { id: 'all', label: `All (${fleetCounts.all})` },
+                    { id: 'vps', label: `VPS (${fleetCounts.vps})` },
+                    { id: 'mac', label: `Mac mini (${fleetCounts.mac})` },
+                    {
+                      id: 'issues',
+                      label: `Issues (${fleetCounts.issues})`,
+                      alert: fleetCounts.issues > 0,
+                    },
+                  ] as Array<{ id: FleetFilter; label: string; alert?: boolean }>
+                ).map((tab) => {
+                  const active = fleetFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setFleetFilter(tab.id)}
+                      className={`rounded-md px-2 py-0.5 font-mono transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                        active
+                          ? 'bg-surface font-medium text-ink shadow-xs ring-1 ring-subtle'
+                          : tab.alert
+                            ? 'text-accent-rose hover:text-ink'
+                            : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-4">
-          <div className="flex items-center justify-between text-xs text-ink-secondary">
-            <span>Coolify Workloads</span>
-            <Server className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={fleetSearch}
+                  onChange={(e) => setFleetSearch(e.target.value)}
+                  placeholder="Filter…"
+                  aria-label="Filter projects by name or domain"
+                  className="w-36 rounded-lg border border-subtle bg-inset py-1 pl-7 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-44"
+                />
+              </div>
+            </div>
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <p className="font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums">
-              {snapshot.coolify.runningResources}
-              <span className="text-base font-normal text-ink-muted">
-                /{snapshot.coolify.totalResources}
-              </span>
-            </p>
-            <span className="rounded border border-subtle bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-ink-secondary">
-              {snapshot.coolify.groups.length}{' '}
-              {snapshot.coolify.groups.length === 1 ? 'node' : 'nodes'}
-            </span>
-          </div>
-          <p className="mt-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
-            {snapshot.coolify.restartingResources} restarting &middot;{' '}
-            {snapshot.coolify.stoppedResources} stopped
-          </p>
+
+          <SortableTable
+            caption="Projects hosted across Cloud VPS and Mac mini with active origin, container health, and uptime"
+            columns={fleetColumns}
+            rows={filteredFleet}
+            rowKey={(row) => row.key}
+            emptyMessage="No projects match this filter."
+          />
         </div>
       </section>
 
-      {/* Module 1: Google Search Console Overview (with 7d / 28d / 90d Switcher) */}
+      {/* SECTION 2: UptimeRobot Monitors */}
       <section
-        id="seo"
-        aria-labelledby="seo-heading"
-        className="scroll-mt-20 overflow-hidden rounded-xl border border-subtle bg-surface"
+        id="uptime"
+        tabIndex={-1}
+        aria-labelledby="uptime-heading"
+        className="scroll-mt-18 overflow-hidden rounded-xl border border-subtle bg-surface focus:outline-none"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Search className="h-4 w-4 text-accent-sky" aria-hidden="true" />
+            <Activity className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
             <h2
-              id="seo-heading"
+              id="uptime-heading"
               className="text-sm font-semibold tracking-tight text-ink"
             >
-              Google Search Console
+              Uptime Monitors
             </h2>
-            <span className="hidden rounded border border-subtle bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted sm:inline">
-              {seoPeriod}d vs prev {seoPeriod}d
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-muted tabular-nums">
+            <span className="font-medium text-ink">
+              {snapshot.uptime.upCount}/{snapshot.uptime.monitors.length} up
             </span>
-            {snapshot.mockModules.gsc && (
-              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-accent-amber">
-                MOCK
-              </span>
+            <span aria-hidden="true">&middot;</span>
+            <span className={uptimeTone(snapshot.uptime.avgUptime365d)}>
+              {formatUptimePercent(snapshot.uptime.avgUptime365d)} (365d)
+            </span>
+            {snapshot.uptime.avgResponseTimeMs !== null && (
+              <>
+                <span aria-hidden="true">&middot;</span>
+                <span>{snapshot.uptime.avgResponseTimeMs}ms avg</span>
+              </>
             )}
+          </div>
+        </div>
+
+        <SortableTable
+          caption="UptimeRobot monitors status, 24h to 365d uptime ratios, and latency"
+          columns={uptimeColumns}
+          rows={snapshot.uptime.monitors}
+          rowKey={(row) => row.id}
+          defaultSortKey="uptime365d"
+          defaultSortDirection="ascending"
+          emptyMessage="No UptimeRobot monitors synced yet."
+        />
+      </section>
+
+      {/* SECTION 3 (BELOW OPS): Google Search Console (SEO) */}
+      <section
+        id="seo"
+        tabIndex={-1}
+        aria-labelledby="seo-heading"
+        className="scroll-mt-18 overflow-hidden rounded-xl border border-subtle bg-surface focus:outline-none"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex items-center gap-2">
+              <Search className="h-4 w-4 text-accent-sky" aria-hidden="true" />
+              <h2
+                id="seo-heading"
+                className="text-sm font-semibold tracking-tight text-ink"
+              >
+                Search Console
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-muted tabular-nums">
+              <span className="inline-flex items-center gap-1">
+                <strong className="font-medium text-ink">
+                  {formatFullNumber(activeTotals.clicks)}
+                </strong>{' '}
+                clicks
+                <TrendBadge delta={activeTotals.clicksDeltaPct} compact />
+              </span>
+              <span aria-hidden="true">&middot;</span>
+              <span>{formatCompactNumber(activeTotals.impressions)} impr.</span>
+              <span aria-hidden="true">&middot;</span>
+              <span>CTR {formatPercent(activeTotals.ctr)}</span>
+            </div>
           </div>
 
           <div
             role="group"
-            aria-label="Overview SEO date range"
+            aria-label="SEO date range"
             className="inline-flex rounded-lg border border-subtle bg-inset p-0.5"
           >
             {PERIOD_OPTIONS.map((days) => (
@@ -719,7 +1098,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         </div>
 
         <SortableTable
-          caption={`Google Search Console properties ${seoPeriod}-day performance overview`}
+          caption={`Google Search Console properties ${seoPeriod}-day performance`}
           columns={seoColumns}
           rows={snapshot.seo.properties}
           rowKey={(row) => row.id}
@@ -729,326 +1108,34 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         />
       </section>
 
-      {/* Module 2: UptimeRobot Monitoring (24h / 7d / 30d / 90d / 365d) */}
-      <section
-        id="uptime"
-        aria-labelledby="uptime-heading"
-        className="scroll-mt-20 overflow-hidden rounded-xl border border-subtle bg-surface"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
-            <h2
-              id="uptime-heading"
-              className="text-sm font-semibold tracking-tight text-ink"
-            >
-              UptimeRobot Monitors
-            </h2>
-            {snapshot.mockModules.uptimerobot && (
-              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-accent-amber">
-                MOCK
-              </span>
-            )}
-          </div>
-          <span className="font-mono text-[11px] text-ink-muted tabular-nums">
-            {snapshot.uptime.monitors.length} monitors &middot; 24h / 7d / 30d / 90d / 365d
+      {/* Quiet Collapsible Sync & Activity Log (Native <details>, closed by default) */}
+      <details className="group rounded-xl border border-subtle bg-surface">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
+          <span className="inline-flex items-center gap-2">
+            <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="font-medium text-ink-secondary">Sync &amp; Activity Log</span>
+            <span className="font-mono text-[11px]">
+              &middot; Last sync {formatRelativeTime(snapshot.lastSyncAt)}
+            </span>
           </span>
-        </div>
+          <ChevronDown
+            className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
 
-        <SortableTable
-          caption="UptimeRobot monitors status, 24h to 365d uptime ratios, and latency"
-          columns={uptimeColumns}
-          rows={snapshot.uptime.monitors}
-          rowKey={(row) => row.id}
-          defaultSortKey="uptime365d"
-          defaultSortDirection="ascending"
-          emptyMessage="No UptimeRobot monitors synced yet."
-        />
-      </section>
-
-      {/* Module 3: Multi-Coolify Server & Project Status (Filterable & Compact for 30+ apps) */}
-      <section
-        id="servers"
-        aria-labelledby="servers-heading"
-        className="scroll-mt-20 space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
-            <h2
-              id="servers-heading"
-              className="text-sm font-semibold tracking-tight text-ink"
-            >
-              Server &amp; Project Status (Multi-Coolify)
-            </h2>
-            {snapshot.mockModules.coolify && (
-              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-accent-amber">
-                MOCK
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Filter Coolify workloads"
-              className="inline-flex flex-wrap rounded-lg border border-subtle bg-inset p-0.5 text-[11px]"
-            >
-              {(
-                [
-                  { id: 'all', label: `All (${snapshot.coolify.totalResources})` },
-                  {
-                    id: 'issues',
-                    label: `Issues (${coolifyIssueCount})`,
-                    highlight: coolifyIssueCount > 0,
-                  },
-                  {
-                    id: 'running',
-                    label: `Running (${snapshot.coolify.runningResources})`,
-                  },
-                  { id: 'application', label: 'Apps' },
-                  { id: 'service', label: 'Services' },
-                ] as Array<{
-                  id: CoolifyFilter;
-                  label: string;
-                  highlight?: boolean;
-                }>
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={coolifyFilter === tab.id}
-                  onClick={() => setCoolifyFilter(tab.id)}
-                  className={`rounded-md px-2 py-0.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
-                    coolifyFilter === tab.id
-                      ? 'bg-surface text-ink shadow-xs ring-1 ring-subtle'
-                      : tab.highlight
-                        ? 'text-accent-amber hover:text-ink'
-                        : 'text-ink-muted hover:text-ink'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                aria-label="Filter Coolify apps and services"
-                enterKeyHint="search"
-                value={coolifySearch}
-                onChange={(e) => setCoolifySearch(e.target.value)}
-                placeholder="Filter workloads…"
-                className="w-40 rounded-lg border border-subtle bg-surface py-1 pl-8 pr-2.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-48"
-              />
-            </div>
-          </div>
-        </div>
-
-        {filteredCoolifyGroups.length === 0 ? (
-          <div className="rounded-xl border border-subtle bg-surface p-8 text-center text-xs text-ink-muted">
-            No Coolify instances configured.
-          </div>
-        ) : (
-          <div
-            className={`grid grid-cols-1 gap-4 ${
-              filteredCoolifyGroups.length > 1 ? 'xl:grid-cols-2' : ''
-            }`}
-          >
-            {filteredCoolifyGroups.map((group) => {
-              const useTwoColGrid =
-                filteredCoolifyGroups.length === 1 &&
-                group.filteredResources.length > 6;
-
-              return (
-                <div
-                  key={group.instance.name}
-                  className="flex flex-col overflow-hidden rounded-xl border border-subtle bg-surface"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle bg-elevated px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          group.instance.reachable
-                            ? 'bg-emerald-500'
-                            : 'bg-rose-500 animate-pulse'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <h3 className="text-sm font-semibold text-ink">
-                        {group.instance.name}
-                      </h3>
-                      <span className="rounded border border-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                        {group.instance.role}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
-                      <span className="text-accent-emerald">
-                        {group.runningCount} up
-                      </span>
-                      {group.restartingCount > 0 && (
-                        <span className="text-accent-amber">
-                          {group.restartingCount} warn
-                        </span>
-                      )}
-                      {group.stoppedCount > 0 && (
-                        <span className="text-accent-rose">
-                          {group.stoppedCount} down
-                        </span>
-                      )}
-                      <a
-                        href={group.instance.baseUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`Open Coolify panel: ${group.instance.baseUrl}`}
-                        className="inline-flex items-center gap-1 text-ink-secondary hover:text-accent-sky"
-                      >
-                        <span>Panel</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    </div>
-                  </div>
-
-                  {!group.instance.reachable && (
-                    <div className="flex items-center gap-2 border-b border-rose-500/25 bg-rose-500/10 px-4 py-2 text-xs text-accent-rose">
-                      <AlertTriangle
-                        className="h-3.5 w-3.5 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">
-                        Instance unreachable:{' '}
-                        {group.instance.errorMessage ?? 'Connection error'}
-                      </span>
-                    </div>
-                  )}
-
-                  {group.filteredResources.length === 0 ? (
-                    <p className="px-4 py-6 text-center text-xs text-ink-muted">
-                      {group.resources.length === 0
-                        ? 'No applications or services reported.'
-                        : 'No workloads match the current filter.'}
-                    </p>
-                  ) : (
-                    <div
-                      className={`max-h-[460px] overflow-y-auto ${
-                        useTwoColGrid
-                          ? 'grid grid-cols-1 divide-y divide-subtle md:grid-cols-2 md:divide-y-0'
-                          : 'divide-y divide-subtle'
-                      }`}
-                    >
-                      {group.filteredResources.map((res) => (
-                        <div
-                          key={res.id}
-                          className={`flex items-center justify-between gap-2 px-4 py-2.5 text-xs transition-colors hover:bg-elevated/70 ${
-                            useTwoColGrid
-                              ? 'md:border-b md:border-r md:border-subtle md:even:border-r-0'
-                              : ''
-                          }`}
-                        >
-                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                            <Box
-                              className={`h-3.5 w-3.5 shrink-0 ${
-                                res.resourceType === 'application'
-                                  ? 'text-accent-sky'
-                                  : 'text-accent-violet'
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate font-medium text-ink">
-                                  {res.name}
-                                </span>
-                                <span className="rounded border border-subtle bg-inset px-1 py-0.2 font-mono text-[10px] text-ink-muted">
-                                  {res.resourceType === 'application' ? 'app' : 'svc'}
-                                </span>
-                              </div>
-                              <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-ink-muted">
-                                <span
-                                  title={
-                                    res.lastDeployedAt
-                                      ? `Last deployed: ${res.lastDeployedAt}`
-                                      : 'No deploy timestamp'
-                                  }
-                                  className="inline-flex shrink-0 items-center gap-1"
-                                >
-                                  <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                                  {formatRelativeTime(res.lastDeployedAt)}
-                                </span>
-                                {res.fqdn && (
-                                  <a
-                                    href={res.fqdn}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex max-w-[200px] items-center gap-1 truncate text-ink-secondary hover:text-accent-sky"
-                                  >
-                                    <span className="truncate">
-                                      {res.fqdn.replace(/^https?:\/\//i, '')}
-                                    </span>
-                                    <ExternalLink
-                                      className="h-2.5 w-2.5 shrink-0"
-                                      aria-hidden="true"
-                                    />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <CoolifyStatusPill
-                            status={res.status}
-                            rawStatus={res.rawStatus}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Recent Sync Activity Strip */}
-      <section
-        aria-labelledby="sync-log-heading"
-        className="rounded-xl border border-subtle bg-surface px-4 py-3"
-      >
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Terminal className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-            <h2
-              id="sync-log-heading"
-              className="text-xs font-medium text-ink-secondary"
-            >
-              Recent Sync &amp; Health Checks
-            </h2>
-          </div>
-          <span className="font-mono text-[11px] text-ink-muted">
-            Full sync 06:00 &middot; Health check every 15m &middot; Node:{' '}
-            {snapshot.nodeName}
-          </span>
-        </div>
-
-        {snapshot.recentLogs.length === 0 ? (
-          <p className="text-xs text-ink-muted">No sync runs logged yet.</p>
-        ) : (
-          <ul className="space-y-1 font-mono text-[11px]">
-            {snapshot.recentLogs.slice(0, 4).map((log) => (
-              <li
+        <div className="divide-y divide-subtle border-t border-subtle font-mono text-[11px]">
+          {snapshot.recentLogs.length === 0 ? (
+            <p className="px-4 py-4 text-ink-muted">No sync runs recorded yet.</p>
+          ) : (
+            snapshot.recentLogs.slice(0, 8).map((log) => (
+              <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded bg-inset px-2.5 py-1.5 text-ink-secondary"
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex items-center gap-2">
                   <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    className={`h-1.5 w-1.5 rounded-full ${
                       log.status === 'success'
                         ? 'bg-emerald-500'
                         : log.status === 'partial'
@@ -1057,17 +1144,23 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="uppercase text-ink-muted">[{log.trigger}]</span>
-                  <span className="truncate text-ink">{log.message}</span>
+                  <span className="text-ink-secondary">{log.trigger}</span>
+                  <span className="text-ink-muted">{log.status}</span>
+                  {log.message && (
+                    <span className="max-w-[460px] truncate text-ink-muted">
+                      — {log.message}
+                    </span>
+                  )}
                 </div>
-                <span className="shrink-0 text-ink-muted tabular-nums">
-                  {log.durationMs}ms &middot; {formatRelativeTime(log.finishedAt)}
+                <span className="text-ink-muted tabular-nums">
+                  {log.durationMs !== null ? `${log.durationMs}ms · ` : ''}
+                  {formatRelativeTime(log.finishedAt ?? log.startedAt)}
                 </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              </div>
+            ))
+          )}
+        </div>
+      </details>
     </main>
   );
 }

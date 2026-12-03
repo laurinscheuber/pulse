@@ -1,37 +1,49 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
+  CheckCircle2,
   LogOut,
   RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
 } from 'lucide-react';
 import type { AlertChannelConfig } from '@/lib/clients/ntfy';
 import type { FailoverStatusSummary } from '@/lib/failover';
 import { formatRelativeTime } from '@/lib/format';
 import { PulseLogo } from '@/components/pulse-logo';
-import { InstallAppButton } from '@/components/install-app-button';
 import { NodeSwitcher } from '@/components/node-switcher';
 import { SettingsMenu } from '@/components/settings-menu';
+import {
+  CommandPalette,
+  type PaletteSearchItem,
+} from '@/components/command-palette';
 
 interface TopBarProps {
   nodeName: string;
   lastSyncAt: string | null;
   alertChannels?: AlertChannelConfig;
   failover?: FailoverStatusSummary;
+  searchItems?: PaletteSearchItem[];
 }
+
+const SECTION_LINKS = [
+  { id: 'fleet', label: 'Projects', href: '/#fleet' },
+  { id: 'uptime', label: 'Uptime', href: '/#uptime' },
+  { id: 'seo', label: 'SEO', href: '/#seo' },
+] as const;
 
 export function TopBar({
   nodeName,
   lastSyncAt,
   alertChannels,
   failover,
+  searchItems = [],
 }: TopBarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{
     type: 'ok' | 'warn' | 'error';
@@ -39,7 +51,70 @@ export function TopBar({
   } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
-  async function handleSyncNow() {
+  const isHome = pathname === '/';
+  const isSeo = pathname.startsWith('/seo');
+
+  // Scrollspy active section tracking (native CSS scroll-target-group + IntersectionObserver fallback)
+  useEffect(() => {
+    if (!isHome || !navRef.current) return;
+    const nav = navRef.current;
+    const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a[data-section]'));
+    if (links.length === 0) return;
+
+    const supportsNative =
+      typeof CSS !== 'undefined' && CSS.supports('scroll-target-group: auto');
+
+    if (supportsNative) {
+      const syncAriaCurrent = () => {
+        const currentLink = nav.querySelector('a:target-current');
+        links.forEach((link) => {
+          const active = link === currentLink;
+          link.setAttribute('aria-current', active ? 'true' : 'false');
+        });
+      };
+      syncAriaCurrent();
+      document.addEventListener('scrollend', syncAriaCurrent);
+      window.addEventListener('hashchange', syncAriaCurrent);
+      return () => {
+        document.removeEventListener('scrollend', syncAriaCurrent);
+        window.removeEventListener('hashchange', syncAriaCurrent);
+      };
+    }
+
+    // Fallback for Safari / Firefox via IntersectionObserver
+    const setActiveId = (activeId: string) => {
+      links.forEach((link) => {
+        const isActive = link.dataset.section === activeId;
+        link.classList.toggle('target-current', isActive);
+        link.setAttribute('aria-current', isActive ? 'true' : 'false');
+      });
+    };
+
+    const sections = SECTION_LINKS.map((s) => document.getElementById(s.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (sections.length === 0) return;
+
+    // Default active section on initial load
+    setActiveId(window.location.hash.replace('#', '') || sections[0].id);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-22% 0px -62% 0px', threshold: 0 }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [isHome]);
+
+  const handleSyncNow = useCallback(async () => {
     if (syncing) return;
     setSyncing(true);
     setSyncFeedback(null);
@@ -60,12 +135,12 @@ export function TopBar({
       if (!res.ok && data.status !== 'partial') {
         setSyncFeedback({
           type: 'error',
-          text: data.error ?? 'Sync failed — check logs',
+          text: data.error ?? 'Sync failed',
         });
       } else if (data.status === 'partial') {
         setSyncFeedback({
           type: 'warn',
-          text: `Partial sync (${data.durationMs ?? 0}ms)`,
+          text: `Partial (${data.durationMs ?? 0}ms)`,
         });
       } else {
         setSyncFeedback({
@@ -76,12 +151,12 @@ export function TopBar({
 
       router.refresh();
     } catch {
-      setSyncFeedback({ type: 'error', text: 'Network error during sync' });
+      setSyncFeedback({ type: 'error', text: 'Sync network error' });
     } finally {
       setSyncing(false);
-      setTimeout(() => setSyncFeedback(null), 5000);
+      setTimeout(() => setSyncFeedback(null), 4000);
     }
-  }
+  }, [router, syncing]);
 
   async function handleLogout() {
     if (signingOut) return;
@@ -94,18 +169,16 @@ export function TopBar({
     }
   }
 
-  const isHome = pathname === '/';
-  const isSeo = pathname.startsWith('/seo');
-
   return (
     <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex items-center gap-4">
+      <div className="mx-auto flex h-13 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+        {/* Left: Brand + Node Switcher */}
+        <div className="flex items-center gap-3">
           <Link
             href="/"
             className="flex items-center gap-2 text-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-sky"
           >
-            <PulseLogo className="h-6 w-6 shrink-0" />
+            <PulseLogo className="h-5 w-5 shrink-0" />
             <span className="text-sm font-semibold tracking-tight">Pulse</span>
           </Link>
 
@@ -114,48 +187,51 @@ export function TopBar({
             nodeName={nodeName}
             variant="topbar"
           />
-
-          <nav aria-label="Primary sections" className="hidden items-center gap-1 md:flex">
-            <Link
-              href="/"
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                isHome
-                  ? 'bg-elevated text-ink ring-1 ring-subtle'
-                  : 'text-ink-secondary hover:bg-elevated hover:text-ink'
-              }`}
-            >
-              Overview
-            </Link>
-            <Link
-              href="/#seo"
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                isSeo
-                  ? 'bg-elevated text-ink ring-1 ring-subtle'
-                  : 'text-ink-secondary hover:bg-elevated hover:text-ink'
-              }`}
-            >
-              SEO / GSC
-            </Link>
-            <Link
-              href="/#uptime"
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated hover:text-ink"
-            >
-              Uptime
-            </Link>
-            <Link
-              href="/#servers"
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated hover:text-ink"
-            >
-              Servers
-            </Link>
-          </nav>
         </div>
 
-        <div className="flex items-center gap-2">
-          {syncFeedback ? (
+        {/* Center: Scrollspy Section Navigation */}
+        <nav
+          ref={navRef}
+          aria-label="Dashboard sections"
+          className="scrollspy-nav hidden items-center gap-1 md:flex"
+        >
+          {SECTION_LINKS.map((item) => {
+            const isSeoPageActive = isSeo && item.id === 'seo';
+            if (isHome) {
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  data-section={item.id}
+                  className="rounded-md px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated/80 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+                >
+                  {item.label}
+                </a>
+              );
+            }
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                aria-current={isSeoPageActive ? 'page' : undefined}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                  isSeoPageActive
+                    ? 'bg-elevated font-semibold text-ink ring-1 ring-subtle'
+                    : 'text-ink-secondary hover:bg-elevated/80 hover:text-ink'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right: Quick Search (Cmd+K), Icon-Only Sync, Settings (incl. Install), Logout */}
+        <div className="flex items-center gap-1.5">
+          {syncFeedback && (
             <span
               role="status"
-              className={`hidden items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium sm:inline-flex ${
+              className={`hidden items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium lg:inline-flex ${
                 syncFeedback.type === 'ok'
                   ? 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald'
                   : syncFeedback.type === 'warn'
@@ -170,28 +246,22 @@ export function TopBar({
               )}
               {syncFeedback.text}
             </span>
-          ) : (
-            <span
-              title={lastSyncAt ? `Last sync: ${lastSyncAt}` : 'Not synced yet'}
-              className="hidden font-mono text-[11px] text-ink-muted lg:inline"
-            >
-              Synced {formatRelativeTime(lastSyncAt)}
-            </span>
           )}
 
-          <InstallAppButton />
+          <CommandPalette items={searchItems} onTriggerSync={handleSyncNow} />
 
           <button
             type="button"
             onClick={handleSyncNow}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 rounded-md border border-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent-sky/70 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60"
+            aria-label={syncing ? 'Syncing data sources' : 'Sync now'}
+            title={`Sync now · Last synced ${formatRelativeTime(lastSyncAt)}`}
+            className="inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-1.5 text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 text-accent-sky ${syncing ? 'animate-spin' : ''}`}
+              className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-accent-sky' : ''}`}
               aria-hidden="true"
             />
-            <span>{syncing ? 'Syncing…' : 'Sync Now'}</span>
           </button>
 
           <SettingsMenu alertChannels={alertChannels} />

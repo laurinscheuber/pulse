@@ -23,6 +23,7 @@ import {
   saveSeoPeriod,
   type ThemePreference,
 } from '@/lib/preferences';
+import { InstallAppButton } from '@/components/install-app-button';
 
 interface SettingsMenuProps {
   alertChannels?: AlertChannelConfig;
@@ -352,6 +353,9 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                 </p>
               )}
             </div>
+
+            {/* PWA Install moved from TopBar into Settings to keep header clean */}
+            <InstallAppButton variant="menu" />
           </div>
         </div>
       )}

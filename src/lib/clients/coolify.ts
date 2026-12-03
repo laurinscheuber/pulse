@@ -49,6 +49,7 @@ interface RawCoolifyApplication {
   id?: number | string;
   name?: string;
   fqdn?: string | null;
+  docker_compose_domains?: string | null;
   status?: string | null;
   updated_at?: string | null;
   last_online_at?: string | null;
@@ -99,6 +100,22 @@ function extractPrimaryFqdn(fqdn?: string | null): string | null {
   if (!first) return null;
   if (/^https?:\/\//i.test(first)) return first;
   return `https://${first}`;
+}
+
+function extractComposeFqdn(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, { domain?: string }>;
+    for (const entry of Object.values(parsed)) {
+      if (entry?.domain) {
+        const fqdn = extractPrimaryFqdn(entry.domain);
+        if (fqdn) return fqdn;
+      }
+    }
+  } catch {
+    // Ignore malformed compose domain JSON
+  }
+  return null;
 }
 
 function parseInstancesEnv(raw: string): CoolifyInstanceConfig[] {
@@ -373,7 +390,9 @@ export async function fetchCoolifyData(): Promise<CoolifyFetchResult> {
             resourceUuid: uuid,
             resourceType: 'application',
             name: app.name?.trim() || uuid,
-            fqdn: extractPrimaryFqdn(app.fqdn),
+            fqdn:
+              extractPrimaryFqdn(app.fqdn) ??
+              extractComposeFqdn(app.docker_compose_domains),
             status: normalizeCoolifyStatus(rawStatus),
             rawStatus,
             lastDeployedAt: app.updated_at ?? app.last_online_at ?? null,
