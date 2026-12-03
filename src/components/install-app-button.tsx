@@ -115,9 +115,9 @@ export function InstallAppButton() {
         aria-disabled={installing ? 'true' : undefined}
         onClick={handleInstall}
         title="Install Pulse as desktop or mobile app"
-        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 focus-visible:outline-2 focus-visible:outline-sky-500 aria-disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-md border border-subtle bg-inset px-2 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-accent-sky/50 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky aria-disabled:opacity-60"
       >
-        <Download className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+        <Download className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
         <span className="hidden md:inline">Install</span>
       </button>
       <span role="status" className="sr-status">

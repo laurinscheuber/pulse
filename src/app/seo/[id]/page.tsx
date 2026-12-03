@@ -18,10 +18,11 @@ export default async function SeoPropertyPage({ params }: SeoPropertyPageProps) 
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b]">
+    <div className="min-h-screen bg-canvas">
       <TopBar
         nodeName={detail.nodeName}
         lastSyncAt={detail.property.lastSyncedAt}
+        alertChannels={detail.alertChannels}
       />
       <SeoDetailClient detail={detail} />
     </div>

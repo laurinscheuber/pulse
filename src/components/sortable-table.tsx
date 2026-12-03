@@ -165,7 +165,7 @@ export function SortableTable<T>({
             className={
               hideCaption
                 ? 'sr-only'
-                : 'border-b border-zinc-800 px-3 py-2 text-left text-xs font-medium text-zinc-400'
+                : 'border-b border-subtle px-3 py-2 text-left text-xs font-medium text-ink-secondary'
             }
           >
             {caption}
@@ -220,7 +220,7 @@ export function SortableTable<T>({
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="py-8 text-center text-xs text-zinc-500"
+                  className="py-8 text-center text-xs text-ink-muted"
                 >
                   {emptyMessage}
                 </td>
@@ -237,7 +237,7 @@ export function SortableTable<T>({
                         <th
                           key={col.key}
                           scope="row"
-                          className={`font-medium text-zinc-100 ${alignClass} ${col.className ?? ''}`}
+                          className={`font-medium text-ink ${alignClass} ${col.className ?? ''}`}
                         >
                           {col.render(row)}
                         </th>

@@ -10,16 +10,19 @@ import {
   CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
+import type { AlertChannelConfig } from '@/lib/clients/ntfy';
 import { formatRelativeTime } from '@/lib/format';
 import { PulseLogo } from '@/components/pulse-logo';
 import { InstallAppButton } from '@/components/install-app-button';
+import { SettingsMenu } from '@/components/settings-menu';
 
 interface TopBarProps {
   nodeName: string;
   lastSyncAt: string | null;
+  alertChannels?: AlertChannelConfig;
 }
 
-export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
+export function TopBar({ nodeName, lastSyncAt, alertChannels }: TopBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [syncing, setSyncing] = useState(false);
@@ -88,14 +91,14 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
   const isSeo = pathname.startsWith('/seo');
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800/90 bg-[#09090b]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/90 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex items-center gap-4">
           <Link
             href="/"
-            className="flex items-center gap-2 text-zinc-100 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-500"
+            className="flex items-center gap-2 text-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-sky"
           >
-            <PulseLogo className="h-7 w-7 shrink-0" />
+            <PulseLogo className="h-6 w-6 shrink-0" />
             <span className="text-sm font-semibold tracking-tight">Pulse</span>
           </Link>
 
@@ -104,10 +107,10 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
             target="_blank"
             rel="noopener noreferrer"
             title="Inspect failover health endpoint (/api/health)"
-            className="hidden items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-0.5 font-mono text-[11px] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-full border border-subtle bg-surface px-2.5 py-0.5 font-mono text-[11px] text-ink-secondary transition-colors hover:border-strong hover:text-ink sm:inline-flex"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            <Server className="h-3 w-3 text-zinc-500" aria-hidden="true" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            <Server className="h-3 w-3 text-ink-muted" aria-hidden="true" />
             <span>{nodeName}</span>
           </a>
 
@@ -116,8 +119,8 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
               href="/"
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 isHome
-                  ? 'bg-zinc-800/90 text-zinc-100'
-                  : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                  ? 'bg-elevated text-ink ring-1 ring-subtle'
+                  : 'text-ink-secondary hover:bg-elevated hover:text-ink'
               }`}
             >
               Overview
@@ -126,37 +129,37 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
               href="/#seo"
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                 isSeo
-                  ? 'bg-zinc-800/90 text-zinc-100'
-                  : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                  ? 'bg-elevated text-ink ring-1 ring-subtle'
+                  : 'text-ink-secondary hover:bg-elevated hover:text-ink'
               }`}
             >
               SEO / GSC
             </Link>
             <Link
-              href="/#servers"
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
-            >
-              Servers
-            </Link>
-            <Link
               href="/#uptime"
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
+              className="rounded-md px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated hover:text-ink"
             >
               Uptime
+            </Link>
+            <Link
+              href="/#servers"
+              className="rounded-md px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated hover:text-ink"
+            >
+              Servers
             </Link>
           </nav>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2">
           {syncFeedback ? (
             <span
               role="status"
               className={`hidden items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium sm:inline-flex ${
                 syncFeedback.type === 'ok'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald'
                   : syncFeedback.type === 'warn'
-                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-                    : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                    ? 'border-amber-500/30 bg-amber-500/10 text-accent-amber'
+                    : 'border-rose-500/30 bg-rose-500/10 text-accent-rose'
               }`}
             >
               {syncFeedback.type === 'ok' ? (
@@ -169,7 +172,7 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
           ) : (
             <span
               title={lastSyncAt ? `Last sync: ${lastSyncAt}` : 'Not synced yet'}
-              className="hidden font-mono text-[11px] text-zinc-500 lg:inline"
+              className="hidden font-mono text-[11px] text-ink-muted lg:inline"
             >
               Synced {formatRelativeTime(lastSyncAt)}
             </span>
@@ -181,14 +184,16 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
             type="button"
             onClick={handleSyncNow}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700/80 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:border-sky-500/60 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md border border-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent-sky/70 hover:bg-elevated focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 text-sky-400 ${syncing ? 'animate-spin' : ''}`}
+              className={`h-3.5 w-3.5 text-accent-sky ${syncing ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
             <span>{syncing ? 'Syncing…' : 'Sync Now'}</span>
           </button>
+
+          <SettingsMenu alertChannels={alertChannels} />
 
           <button
             type="button"
@@ -196,7 +201,7 @@ export function TopBar({ nodeName, lastSyncAt }: TopBarProps) {
             disabled={signingOut}
             aria-label="Sign out"
             title="Sign out"
-            className="inline-flex items-center justify-center rounded-md border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-sky-500 disabled:opacity-50"
+            className="inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-1.5 text-ink-secondary transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

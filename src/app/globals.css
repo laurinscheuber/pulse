@@ -1,21 +1,135 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
-  --bg-canvas: #09090b;
-  --bg-surface: #111114;
-  --bg-elevated: #18181b;
-  --border-subtle: #27272a;
-  --border-strong: #3f3f46;
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --accent-primary: #38bdf8;
-  --scrollbar-track: #111114;
-  --scrollbar-thumb: #3f3f46;
+  color-scheme: light dark;
 
-  accent-color: var(--accent-primary);
+  /* Raw palette tokens */
+  --bg-canvas-light: #f4f4f5;
+  --bg-canvas-dark: #09090b;
+  --bg-surface-light: #ffffff;
+  --bg-surface-dark: #111114;
+  --bg-elevated-light: #f8fafc;
+  --bg-elevated-dark: #16161b;
+  --bg-inset-light: #f4f4f6;
+  --bg-inset-dark: #0c0c0f;
+  --bg-hover-light: rgba(9, 9, 11, 0.035);
+  --bg-hover-dark: rgba(255, 255, 255, 0.03);
+
+  --border-subtle-light: #e4e4e7;
+  --border-subtle-dark: #27272a;
+  --border-strong-light: #d4d4d8;
+  --border-strong-dark: #3f3f46;
+
+  --text-primary-light: #09090b;
+  --text-primary-dark: #f4f4f5;
+  --text-secondary-light: #3f3f46;
+  --text-secondary-dark: #a1a1aa;
+  --text-muted-light: #71717a;
+  --text-muted-dark: #71717a;
+
+  --accent-sky-light: #0284c7;
+  --accent-sky-dark: #38bdf8;
+  --accent-emerald-light: #059669;
+  --accent-emerald-dark: #34d399;
+  --accent-amber-light: #d97706;
+  --accent-amber-dark: #fbbf24;
+  --accent-rose-light: #e11d48;
+  --accent-rose-dark: #fb7185;
+  --accent-violet-light: #7c3aed;
+  --accent-violet-dark: #a78bfa;
+
+  --scrollbar-track-light: #f4f4f5;
+  --scrollbar-track-dark: #111114;
+  --scrollbar-thumb-light: #c4c4cc;
+  --scrollbar-thumb-dark: #3f3f46;
+
+  /* Default (light) fallback before media query / light-dark() */
+  --bg-canvas: var(--bg-canvas-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-elevated: var(--bg-elevated-light);
+  --bg-inset: var(--bg-inset-light);
+  --bg-hover: var(--bg-hover-light);
+  --border-subtle: var(--border-subtle-light);
+  --border-strong: var(--border-strong-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --text-muted: var(--text-muted-light);
+  --accent-sky: var(--accent-sky-light);
+  --accent-emerald: var(--accent-emerald-light);
+  --accent-amber: var(--accent-amber-light);
+  --accent-rose: var(--accent-rose-light);
+  --accent-violet: var(--accent-violet-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--bg-canvas-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-elevated: var(--bg-elevated-dark);
+    --bg-inset: var(--bg-inset-dark);
+    --bg-hover: var(--bg-hover-dark);
+    --border-subtle: var(--border-subtle-dark);
+    --border-strong: var(--border-strong-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --text-muted: var(--text-muted-dark);
+    --accent-sky: var(--accent-sky-dark);
+    --accent-emerald: var(--accent-emerald-dark);
+    --accent-amber: var(--accent-amber-dark);
+    --accent-rose: var(--accent-rose-dark);
+    --accent-violet: var(--accent-violet-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+
+  /* Reflect explicit <meta name="color-scheme"> override into CSS color-scheme */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Modern automatic resolution following computed color-scheme */
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-elevated: light-dark(var(--bg-elevated-light), var(--bg-elevated-dark));
+    --bg-inset: light-dark(var(--bg-inset-light), var(--bg-inset-dark));
+    --bg-hover: light-dark(var(--bg-hover-light), var(--bg-hover-dark));
+    --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+    --accent-sky: light-dark(var(--accent-sky-light), var(--accent-sky-dark));
+    --accent-emerald: light-dark(var(--accent-emerald-light), var(--accent-emerald-dark));
+    --accent-amber: light-dark(var(--accent-amber-light), var(--accent-amber-dark));
+    --accent-rose: light-dark(var(--accent-rose-light), var(--accent-rose-dark));
+    --accent-violet: light-dark(var(--accent-violet-light), var(--accent-violet-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+
+  accent-color: var(--accent-sky);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-inset: var(--bg-inset);
+  --color-subtle: var(--border-subtle);
+  --color-strong: var(--border-strong);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-accent-sky: var(--accent-sky);
+  --color-accent-emerald: var(--accent-emerald);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-rose: var(--accent-rose);
+  --color-accent-violet: var(--accent-violet);
 }
 
 @supports not (scrollbar-color: auto) {
@@ -73,7 +187,7 @@ body {
 }
 
 .table-wrapper:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--accent-sky);
   outline-offset: -2px;
 }
 
@@ -89,18 +203,18 @@ body {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background-color: #131317;
+  background-color: var(--bg-elevated);
 }
 
 .ops-table thead th {
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   font-weight: 500;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  padding: 0.625rem 0.75rem;
+  padding: 0.55rem 0.625rem;
 }
 
 /* Sortable header button supplies cell padding for uniform alignment */
@@ -111,10 +225,10 @@ body {
 .ops-table thead th > button {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   width: 100%;
   min-block-size: 2rem;
-  padding: 0.625rem 0.75rem;
+  padding: 0.55rem 0.625rem;
   font: inherit;
   color: inherit;
   text-transform: inherit;
@@ -131,18 +245,18 @@ body {
 
 .ops-table thead th > button:hover {
   color: var(--text-primary);
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-hover);
 }
 
 .ops-table thead th > button:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--accent-sky);
   outline-offset: -2px;
   color: var(--text-primary);
 }
 
 /* Sort indicator driven strictly by aria-sort on <th> */
 .ops-table thead th .sort-icon {
-  opacity: 0.3;
+  opacity: 0.32;
   transition: transform 140ms ease, opacity 140ms ease;
   flex-shrink: 0;
 }
@@ -153,7 +267,7 @@ body {
 
 .ops-table thead th[aria-sort] .sort-icon {
   opacity: 1;
-  color: var(--accent-primary);
+  color: var(--accent-sky);
 }
 
 .ops-table thead th[aria-sort="ascending"] .sort-icon {
@@ -162,8 +276,8 @@ body {
 
 .ops-table tbody th,
 .ops-table tbody td {
-  border-bottom: 1px solid rgba(39, 39, 42, 0.75);
-  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.575rem 0.625rem;
   vertical-align: middle;
 }
 
@@ -177,7 +291,7 @@ body {
 }
 
 .ops-table tbody tr:hover {
-  background-color: rgba(255, 255, 255, 0.025);
+  background-color: var(--bg-hover);
 }
 
 /* Stacked card layout inside narrow containers */
@@ -205,7 +319,7 @@ body {
   .ops-table--stackable tbody tr {
     border: 1px solid var(--border-subtle);
     border-radius: 0.5rem;
-    background-color: #141418;
+    background-color: var(--bg-surface);
     overflow: hidden;
   }
 
@@ -213,7 +327,7 @@ body {
     position: sticky;
     inset-block-start: 0;
     z-index: 1;
-    background-color: #19191f;
+    background-color: var(--bg-elevated);
     border-bottom: 1px solid var(--border-subtle);
     text-align: left;
   }
@@ -224,13 +338,13 @@ body {
     justify-content: space-between;
     gap: 0.75rem;
     text-align: right;
-    border-bottom: 1px solid rgba(39, 39, 42, 0.5);
+    border-bottom: 1px solid var(--border-subtle);
   }
 
   .ops-table--stackable tbody td::before {
     content: var(--col-label);
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.04em;

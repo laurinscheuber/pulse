@@ -16,7 +16,7 @@ export function TrendBadge({
 }: TrendBadgeProps) {
   if (delta === null || !Number.isFinite(delta)) {
     return (
-      <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-zinc-500 tabular-nums">
+      <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-ink-muted tabular-nums">
         <Minus className="h-3 w-3" aria-hidden="true" />
         <span>—</span>
       </span>
@@ -30,19 +30,19 @@ export function TrendBadge({
 
   if (isNeutral) {
     return (
-      <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-zinc-400 tabular-nums">
+      <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-ink-secondary tabular-nums">
         <Minus className="h-3 w-3" aria-hidden="true" />
         <span>0.0{suffix}</span>
       </span>
     );
   }
 
-  const colorClass = isPositive ? 'text-emerald-400' : 'text-rose-400';
+  const colorClass = isPositive ? 'text-accent-emerald' : 'text-accent-rose';
   const bgClass = compact
     ? ''
     : isPositive
-      ? 'rounded bg-emerald-500/10 px-1.5 py-0.5'
-      : 'rounded bg-rose-500/10 px-1.5 py-0.5';
+      ? 'rounded bg-emerald-500/12 px-1.5 py-0.5'
+      : 'rounded bg-rose-500/12 px-1.5 py-0.5';
 
   return (
     <span

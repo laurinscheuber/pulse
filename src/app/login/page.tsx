@@ -20,24 +20,24 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <PulseLogo className="h-9 w-9 shrink-0" />
+            <PulseLogo className="h-8 w-8 shrink-0" />
             <div>
-              <h1 className="text-base font-semibold tracking-tight text-zinc-100">
+              <h1 className="text-base font-semibold tracking-tight text-ink">
                 Pulse
               </h1>
-              <p className="text-xs text-zinc-400">Personal Ops &amp; SEO</p>
+              <p className="text-xs text-ink-secondary">Personal Ops &amp; SEO</p>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-2.5 py-1 font-mono text-[11px] text-zinc-300">
-            <Server className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-surface px-2.5 py-1 font-mono text-[11px] text-ink-secondary">
+            <Server className="h-3 w-3 text-accent-emerald" aria-hidden="true" />
             {nodeName}
           </span>
         </div>
 
         <section
           aria-label="Sign in"
-          className="rounded-xl border border-zinc-800/90 bg-[#111114] p-5 shadow-2xl shadow-black/50"
+          className="rounded-xl border border-subtle bg-surface p-5 shadow-lg shadow-black/10"
         >
           <LoginForm
             redirectTo={redirectTo}
@@ -45,11 +45,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           />
         </section>
 
-        <p className="mt-4 text-center text-[11px] text-zinc-500">
+        <p className="mt-4 text-center text-[11px] text-ink-muted">
           Protected via signed HttpOnly session cookie &middot;{' '}
           <a
             href="/api/health"
-            className="text-zinc-400 underline decoration-zinc-700 underline-offset-2 hover:text-zinc-200"
+            className="text-ink-secondary underline decoration-strong underline-offset-2 hover:text-ink"
           >
             /api/health
           </a>
