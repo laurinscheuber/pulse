@@ -230,7 +230,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
         aria-label="Dashboard settings"
         title="Settings (design, theme, timeframe, alerts)"
         style={triggerStyle}
-        className={`topbar-icon-btn inline-flex items-center justify-center rounded-[var(--radius-control)] border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:p-1.5 ${
+        className={`topbar-icon-btn inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:h-8 sm:w-8 ${
           open
             ? 'border-accent-sky/60 bg-accent-sky/12 text-accent-sky'
             : 'border-subtle bg-inset text-ink-secondary hover:border-accent-sky/50 hover:text-ink'

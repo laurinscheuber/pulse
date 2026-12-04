@@ -88,8 +88,12 @@
   /* Apple Liquid Glass refractive layer tokens */
   --glass-card-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 94%, var(--accent-sky-light)) 58%, transparent);
   --glass-card-bg-dark: color-mix(in oklab, color-mix(in oklab, #171a25 88%, var(--accent-sky-dark)) 54%, transparent);
-  --glass-popover-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 95%, var(--accent-sky-light)) 78%, transparent);
-  --glass-popover-bg-dark: color-mix(in oklab, color-mix(in oklab, #131620 90%, var(--accent-sky-dark)) 78%, transparent);
+  --glass-popover-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 95%, var(--accent-sky-light)) 84%, transparent);
+  --glass-popover-bg-dark: color-mix(in oklab, color-mix(in oklab, #131620 90%, var(--accent-sky-dark)) 84%, transparent);
+  --glass-dialog-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 97%, var(--accent-sky-light)) 92%, transparent);
+  --glass-dialog-bg-dark: color-mix(in oklab, color-mix(in oklab, #141620 92%, var(--accent-sky-dark)) 88%, transparent);
+  --dialog-backdrop-light: color-mix(in oklab, var(--accent-sky-light) 7%, rgba(15, 23, 42, 0.16));
+  --dialog-backdrop-dark: rgba(4, 5, 10, 0.6);
   --glass-header-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 92%, var(--accent-sky-light)) 62%, transparent);
   --glass-header-bg-dark: color-mix(in oklab, color-mix(in oklab, #0e1018 88%, var(--accent-sky-dark)) 60%, transparent);
   --glass-thead-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 88%, var(--accent-sky-light)) 68%, transparent);
@@ -112,6 +116,18 @@
     rgba(255, 255, 255, 0.055) 100%
   );
   --glass-sheen: var(--glass-sheen-light);
+
+  --glass-dialog-sheen-light: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0) 24%
+  );
+  --glass-dialog-sheen-dark: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0) 24%
+  );
+  --glass-dialog-sheen: var(--glass-dialog-sheen-light);
 
   --glass-shadow-light:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
@@ -175,6 +191,8 @@
   --scrollbar-thumb: var(--scrollbar-thumb-light);
   --glass-card-bg: var(--glass-card-bg-light);
   --glass-popover-bg: var(--glass-popover-bg-light);
+  --glass-dialog-bg: var(--glass-dialog-bg-light);
+  --dialog-backdrop: var(--dialog-backdrop-light);
   --glass-header-bg: var(--glass-header-bg-light);
   --glass-thead-bg: var(--glass-thead-bg-light);
   --glass-border: var(--glass-border-light);
@@ -202,10 +220,13 @@
     --shadow-card: var(--shadow-card-dark);
     --glass-card-bg: var(--glass-card-bg-dark);
     --glass-popover-bg: var(--glass-popover-bg-dark);
+    --glass-dialog-bg: var(--glass-dialog-bg-dark);
+    --dialog-backdrop: var(--dialog-backdrop-dark);
     --glass-header-bg: var(--glass-header-bg-dark);
     --glass-thead-bg: var(--glass-thead-bg-dark);
     --glass-border: var(--glass-border-dark);
     --glass-sheen: var(--glass-sheen-dark);
+    --glass-dialog-sheen: var(--glass-dialog-sheen-dark);
     --glass-shadow: var(--glass-shadow-dark);
     --glass-popover-shadow: var(--glass-popover-shadow-dark);
     --glass-mesh: var(--glass-mesh-dark);
@@ -216,6 +237,7 @@
     color-scheme: dark;
     --shadow-card: var(--shadow-card-dark);
     --glass-sheen: var(--glass-sheen-dark);
+    --glass-dialog-sheen: var(--glass-dialog-sheen-dark);
     --glass-shadow: var(--glass-shadow-dark);
     --glass-popover-shadow: var(--glass-popover-shadow-dark);
     --glass-mesh: var(--glass-mesh-dark);
@@ -224,6 +246,7 @@
     color-scheme: light;
     --shadow-card: var(--shadow-card-light);
     --glass-sheen: var(--glass-sheen-light);
+    --glass-dialog-sheen: var(--glass-dialog-sheen-light);
     --glass-shadow: var(--glass-shadow-light);
     --glass-popover-shadow: var(--glass-popover-shadow-light);
     --glass-mesh: var(--glass-mesh-light);
@@ -252,6 +275,8 @@
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
     --glass-card-bg: light-dark(var(--glass-card-bg-light), var(--glass-card-bg-dark));
     --glass-popover-bg: light-dark(var(--glass-popover-bg-light), var(--glass-popover-bg-dark));
+    --glass-dialog-bg: light-dark(var(--glass-dialog-bg-light), var(--glass-dialog-bg-dark));
+    --dialog-backdrop: light-dark(var(--dialog-backdrop-light), var(--dialog-backdrop-dark));
     --glass-header-bg: light-dark(var(--glass-header-bg-light), var(--glass-header-bg-dark));
     --glass-thead-bg: light-dark(var(--glass-thead-bg-light), var(--glass-thead-bg-dark));
     --glass-border: light-dark(var(--glass-border-light), var(--glass-border-dark));
@@ -504,23 +529,48 @@ input[type="search"]::-webkit-search-results-decoration {
   border-color: color-mix(in oklab, var(--accent-sky) 65%, var(--glass-border));
 }
 
+/* Crisp tactile keyboard keycaps for shortcuts (⌘ F / Ctrl F) */
+.pulse-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.2rem;
+  block-size: 1.2rem;
+  padding-inline: 0.32rem;
+  border-radius: 0.3rem;
+  border: 1px solid color-mix(in oklab, var(--border-strong) 75%, transparent);
+  background-color: var(--bg-surface);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--border-strong) 65%, transparent);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.pulse-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
 /* Native Quick Search <dialog> */
 dialog.pulse-dialog {
   border-radius: var(--radius-card);
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow:
-    0 24px 60px -12px rgba(0, 0, 0, 0.34),
-    0 8px 20px -6px rgba(0, 0, 0, 0.16);
+    0 24px 60px -12px rgba(15, 23, 42, 0.22),
+    0 6px 18px -6px rgba(15, 23, 42, 0.12);
 }
 
 :root[data-surface="glass"] dialog.pulse-dialog {
-  background-color: var(--glass-popover-bg);
-  background-image: var(--glass-sheen);
+  background-color: var(--glass-dialog-bg);
+  background-image: var(--glass-dialog-sheen);
   border-color: var(--glass-border);
   box-shadow: var(--glass-popover-shadow);
-  -webkit-backdrop-filter: blur(30px) saturate(2);
-  backdrop-filter: blur(30px) saturate(2);
+  -webkit-backdrop-filter: blur(32px) saturate(1.8);
+  backdrop-filter: blur(32px) saturate(1.8);
 }
 
 /* Frosted Liquid Glass popovers, select pickers & sticky table headers */
@@ -658,9 +708,9 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(9, 9, 14, 0.48);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background-color: var(--dialog-backdrop);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 /* Viewport-aware native popover panels (Settings, Node Switcher, Date Range Picker) */
@@ -990,7 +1040,8 @@ dialog::backdrop {
   overflow: auto;
   max-inline-size: 100%;
   max-block-size: min(560px, 75dvh);
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 /* Avoid nested vertical scroll traps when stacked cards render on phones */

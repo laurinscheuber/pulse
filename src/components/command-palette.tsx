@@ -319,13 +319,17 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         onClick={openModal}
         aria-label={`Search projects, monitors, and SEO properties (${shortcutLabel})`}
         title={`Quick Search (${shortcutLabel})`}
-        className="topbar-icon-btn inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-subtle bg-inset p-2 text-xs text-ink-muted transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2.5 sm:py-1.5"
+        className="topbar-icon-btn inline-flex h-9 w-9 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-subtle bg-inset text-xs text-ink-muted transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:h-8 sm:w-auto sm:px-2.5"
       >
         <Search className="h-4 w-4 shrink-0 text-accent-sky sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden md:inline">Search…</span>
-        <kbd className="hidden rounded border border-subtle bg-surface px-1.5 py-0.2 font-mono text-[10px] text-ink-muted sm:inline">
-          {shortcutLabel}
-        </kbd>
+        <span
+          className="hidden items-center gap-0.5 sm:inline-flex"
+          aria-hidden="true"
+        >
+          <kbd className="pulse-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
+          <kbd className="pulse-kbd">F</kbd>
+        </span>
       </button>
 
       {/* Native modal <dialog> with closedby="any" + Safari fallback (Modern Web Guidance) */}
@@ -379,7 +383,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
           </button>
         </div>
 
-        <div className="max-h-[min(55dvh,420px)] overflow-y-auto p-2">
+        <div className="pulse-scroll-thin max-h-[min(55dvh,420px)] overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <p className="px-3 py-8 text-center text-xs text-ink-muted">
               No matches for &ldquo;{query}&rdquo;
@@ -439,9 +443,26 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
           )}
         </div>
 
-        <div className="hidden items-center justify-between border-t border-subtle bg-inset/60 px-3.5 py-2 font-mono text-[10px] text-ink-muted sm:flex">
-          <span>↑↓ navigate · ↵ select · esc close</span>
-          <span>{shortcutLabel} again for page find</span>
+        <div className="hidden items-center justify-between border-t border-subtle/80 bg-elevated/50 px-3.5 py-2 text-[11px] text-ink-muted sm:flex">
+          <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="pulse-kbd">↑↓</kbd>
+              <span>navigate</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="pulse-kbd">↵</kbd>
+              <span>open</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="pulse-kbd">Esc</kbd>
+              <span>close</span>
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <kbd className="pulse-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
+            <kbd className="pulse-kbd">F</kbd>
+            <span>again for browser find</span>
+          </span>
         </div>
       </dialog>
     </>

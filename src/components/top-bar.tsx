@@ -274,7 +274,7 @@ export function TopBar({
             disabled={syncing}
             aria-label={syncing ? 'Syncing data sources' : 'Sync now'}
             title={`Sync now · Last synced ${formatRelativeTime(lastSyncAt)}`}
-            className="topbar-icon-btn inline-flex items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60 sm:p-1.5"
+            className="topbar-icon-btn inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60 sm:h-8 sm:w-8"
           >
             <RefreshCw
               className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${syncing ? 'animate-spin text-accent-sky' : ''}`}
@@ -290,7 +290,7 @@ export function TopBar({
             disabled={signingOut}
             aria-label="Sign out"
             title="Sign out"
-            className="topbar-icon-btn inline-flex items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50 sm:p-1.5"
+            className="topbar-icon-btn inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset text-ink-secondary transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50 sm:h-8 sm:w-8"
           >
             <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
