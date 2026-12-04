@@ -154,6 +154,17 @@ CREATE TABLE IF NOT EXISTS cloudflare_tunnels (
   synced_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS domain_dns_info (
+  domain TEXT PRIMARY KEY NOT NULL,
+  registrar TEXT,
+  registrar_raw TEXT,
+  registrar_url TEXT,
+  dns_provider TEXT,
+  nameservers_json TEXT,
+  rdap_expires_at TEXT,
+  checked_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS alert_states (
   key TEXT PRIMARY KEY NOT NULL,
   source TEXT NOT NULL,

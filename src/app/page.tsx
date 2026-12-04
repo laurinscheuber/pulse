@@ -69,19 +69,31 @@ export default async function HomePage() {
       group: 'Projects',
       title: dom.domain,
       subtitle: [
+        dom.registrar ? `Registrar: ${dom.registrar}` : null,
+        dom.dnsProvider ? `DNS: ${dom.dnsProvider}` : null,
         dom.daysRemaining !== null ? `Renews in ${dom.daysRemaining}d` : null,
-        dom.cloudflareZone
-          ? `CF 7d: ${dom.cloudflareZone.requests7d} req`
-          : null,
       ]
         .filter(Boolean)
         .join(' · '),
-      badge: dom.cloudflareZone ? 'CF + Domain' : 'Infomaniak',
+      badge: dom.dnsProvider ?? dom.registrar ?? 'Domain',
       badgeTone:
         dom.daysRemaining !== null && dom.daysRemaining <= 30
           ? 'amber'
           : 'sky',
-      keywords: `domain renewal infomaniak cloudflare ${dom.domain}`,
+      keywords: [
+        'domain',
+        'renewal',
+        'registrar',
+        'dns',
+        'nameserver',
+        dom.domain,
+        dom.registrar,
+        dom.registrarRaw,
+        dom.dnsProvider,
+        ...dom.nameservers,
+      ]
+        .filter(Boolean)
+        .join(' '),
       href: `https://${dom.domain}`,
       external: true,
     })),

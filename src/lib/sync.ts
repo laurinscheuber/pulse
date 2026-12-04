@@ -6,6 +6,7 @@ import {
   cloudflareZones,
   coolifyInstances,
   coolifyResources,
+  domainDnsInfo,
   gscDailyMetrics,
   gscProperties,
   gscTopKeywords,
@@ -19,6 +20,10 @@ import {
 } from '@/db/schema';
 import { fetchCloudflareData } from '@/lib/clients/cloudflare';
 import { fetchCoolifyData, type CoolifyFetchResult } from '@/lib/clients/coolify';
+import {
+  extractApexDomain,
+  inspectDomainIntel,
+} from '@/lib/clients/domain-intel';
 import { fetchGscData, type GscFetchResult } from '@/lib/clients/gsc';
 import { fetchInfomaniakData } from '@/lib/clients/infomaniak';
 import { sendNtfyAlert } from '@/lib/clients/ntfy';
@@ -451,6 +456,102 @@ async function syncSslCertificates(force: boolean): Promise<number> {
   tx();
 
   return probes.length;
+}
+
+export async function syncDomainIntel(force: boolean): Promise<number> {
+  const db = getDb();
+  const existing = db.select().from(domainDnsInfo).all();
+  const existingMap = new Map(existing.map((row) => [row.domain.toLowerCase(), row]));
+
+  const ikDomains = db.select().from(infomaniakDomains).all();
+  const cfZones = db.select().from(cloudflareZones).all();
+  const resources = db.select().from(coolifyResources).all();
+  const monitors = db.select().from(uptimeMonitors).all();
+  const props = db.select().from(gscProperties).all();
+
+  const allDomains = new Set<string>();
+  for (const d of ikDomains) {
+    const apex = extractApexDomain(d.domain);
+    if (apex) allDomains.add(apex);
+  }
+  for (const z of cfZones) {
+    const apex = extractApexDomain(z.name);
+    if (apex) allDomains.add(apex);
+  }
+  for (const r of resources) {
+    if (r.isMock || !r.fqdn) continue;
+    for (const part of r.fqdn.split(',')) {
+      const apex = extractApexDomain(part);
+      if (apex) allDomains.add(apex);
+    }
+  }
+  for (const m of monitors) {
+    if (m.isMock) continue;
+    const apex = extractApexDomain(m.url);
+    if (apex) allDomains.add(apex);
+  }
+  for (const p of props) {
+    if (p.isMock) continue;
+    const apex = extractApexDomain(p.siteUrl);
+    if (apex) allDomains.add(apex);
+  }
+
+  if (allDomains.size === 0) return 0;
+
+  const twelveHoursMs = 12 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+  const toInspect = force
+    ? [...allDomains]
+    : [...allDomains].filter((dom) => {
+        const row = existingMap.get(dom);
+        if (!row) return true;
+        return nowMs - (Date.parse(row.checkedAt) || 0) >= twelveHoursMs;
+      });
+
+  if (toInspect.length === 0) return existing.length;
+
+  const intel = await inspectDomainIntel(toInspect, 6);
+  const checkedAt = new Date().toISOString();
+  const sqlite = getSqlite();
+
+  const tx = sqlite.transaction(() => {
+    for (const item of intel) {
+      const prev = existingMap.get(item.domain);
+      db.insert(domainDnsInfo)
+        .values({
+          domain: item.domain,
+          registrar: item.registrar ?? prev?.registrar ?? null,
+          registrarRaw: item.registrarRaw ?? prev?.registrarRaw ?? null,
+          registrarUrl: item.registrarUrl ?? prev?.registrarUrl ?? null,
+          dnsProvider: item.dnsProvider ?? prev?.dnsProvider ?? null,
+          nameserversJson:
+            item.nameservers.length > 0
+              ? JSON.stringify(item.nameservers)
+              : prev?.nameserversJson ?? null,
+          rdapExpiresAt: item.rdapExpiresAt ?? prev?.rdapExpiresAt ?? null,
+          checkedAt,
+        })
+        .onConflictDoUpdate({
+          target: domainDnsInfo.domain,
+          set: {
+            registrar: item.registrar ?? prev?.registrar ?? null,
+            registrarRaw: item.registrarRaw ?? prev?.registrarRaw ?? null,
+            registrarUrl: item.registrarUrl ?? prev?.registrarUrl ?? null,
+            dnsProvider: item.dnsProvider ?? prev?.dnsProvider ?? null,
+            nameserversJson:
+              item.nameservers.length > 0
+                ? JSON.stringify(item.nameservers)
+                : prev?.nameserversJson ?? null,
+            rdapExpiresAt: item.rdapExpiresAt ?? prev?.rdapExpiresAt ?? null,
+            checkedAt,
+          },
+        })
+        .run();
+    }
+  });
+  tx();
+
+  return intel.length;
 }
 
 /**
@@ -965,9 +1066,14 @@ async function executeSync(
         console.error('[sync:cloudflare] Sync failed:', err);
       }),
     ]);
-    await syncSslCertificates(isFull).catch((err) => {
-      console.error('[sync:ssl] Certificate check failed:', err);
-    });
+    await Promise.allSettled([
+      syncSslCertificates(isFull).catch((err) => {
+        console.error('[sync:ssl] Certificate check failed:', err);
+      }),
+      syncDomainIntel(isFull).catch((err) => {
+        console.error('[sync:domain-intel] DNS/RDAP lookup failed:', err);
+      }),
+    ]);
   }
 
   // Evaluate state transitions for live Coolify, UptimeRobot, SSL & Host incidents

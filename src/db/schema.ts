@@ -213,6 +213,21 @@ export const cloudflareTunnels = sqliteTable('cloudflare_tunnels', {
 });
 
 // ---------------------------------------------------------------------------
+// Module 7: Domain DNS / Nameserver & RDAP Registrar Intelligence
+// ---------------------------------------------------------------------------
+
+export const domainDnsInfo = sqliteTable('domain_dns_info', {
+  domain: text('domain').primaryKey(),
+  registrar: text('registrar'),
+  registrarRaw: text('registrar_raw'),
+  registrarUrl: text('registrar_url'),
+  dnsProvider: text('dns_provider'),
+  nameserversJson: text('nameservers_json'), // JSON string[]
+  rdapExpiresAt: text('rdap_expires_at'),
+  checkedAt: text('checked_at').notNull(),
+});
+
+// ---------------------------------------------------------------------------
 // Incident Alert State Tracking & Historical Timeline (MTTR)
 // ---------------------------------------------------------------------------
 
@@ -276,5 +291,6 @@ export type InfomaniakDomainRow = typeof infomaniakDomains.$inferSelect;
 export type InfomaniakInfraRow = typeof infomaniakInfra.$inferSelect;
 export type CloudflareZoneRow = typeof cloudflareZones.$inferSelect;
 export type CloudflareTunnelRow = typeof cloudflareTunnels.$inferSelect;
+export type DomainDnsInfoRow = typeof domainDnsInfo.$inferSelect;
 export type IncidentEventRow = typeof incidentEvents.$inferSelect;
 export type SyncLogRow = typeof syncLogs.$inferSelect;

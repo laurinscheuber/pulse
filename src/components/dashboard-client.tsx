@@ -774,24 +774,87 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
             >
               {row.domain}
             </a>
-            {row.cloudflareZone && (
-              <span
-                title={`Cloudflare (${row.cloudflareZone.plan ?? 'Active'})`}
-                className="rounded border border-accent-sky/30 bg-accent-sky/10 px-1 py-0.2 font-mono text-[9px] font-medium text-accent-sky"
-              >
-                CF
-              </span>
-            )}
-            {row.registrar === 'Infomaniak' && (
-              <span
-                title="Registered at Infomaniak"
-                className="hidden rounded border border-subtle bg-inset px-1 py-0.2 font-mono text-[9px] text-ink-muted sm:inline"
-              >
-                IK
-              </span>
-            )}
           </div>
         ),
+      },
+      {
+        key: 'registrar',
+        label: 'Registrar',
+        sortable: true,
+        sortType: 'string',
+        sortValue: (row) => row.registrar ?? 'zzz',
+        render: (row) => {
+          if (!row.registrar) {
+            return <span className="font-mono text-[11px] text-ink-muted">—</span>;
+          }
+          const isInfomaniak = row.registrar === 'Infomaniak';
+          const isCloudflare = row.registrar === 'Cloudflare';
+          const badgeClass = isCloudflare
+            ? 'border-accent-sky/30 bg-accent-sky/10 text-accent-sky'
+            : isInfomaniak
+              ? 'border-subtle bg-elevated text-ink-secondary'
+              : 'border-violet-500/30 bg-violet-500/10 text-accent-violet';
+          const tip = [
+            `Purchased at ${row.registrarRaw ?? row.registrar}`,
+            row.locked ? 'Transfer lock active' : null,
+            row.registrarUrl ?? null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+
+          return (
+            <span
+              title={tip}
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium ${badgeClass}`}
+            >
+              {row.registrar}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'dnsProvider',
+        label: 'DNS / NS',
+        sortable: true,
+        sortType: 'string',
+        sortValue: (row) => row.dnsProvider ?? 'zzz',
+        render: (row) => {
+          if (!row.dnsProvider) {
+            return <span className="font-mono text-[11px] text-ink-muted">—</span>;
+          }
+          const isCfDns = row.dnsProvider === 'Cloudflare';
+          const cfPending =
+            Boolean(row.cloudflareZone) &&
+            !isCfDns &&
+            row.cfZoneStatus !== 'active';
+          const nsList =
+            row.nameservers.length > 0
+              ? `NS: ${row.nameservers.join(', ')}`
+              : 'Live NS lookup pending';
+          const tip = [
+            isCfDns && row.cloudflareZone
+              ? `Cloudflare DNS & Edge (${row.cloudflareZone.plan ?? 'Active'})`
+              : `DNS managed by ${row.dnsProvider}`,
+            nsList,
+            cfPending ? 'Cloudflare zone is pending NS delegation' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+
+          return (
+            <span
+              title={tip}
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
+                isCfDns
+                  ? 'border-accent-sky/35 bg-accent-sky/12 text-accent-sky'
+                  : 'border-subtle bg-inset text-ink-secondary'
+              }`}
+            >
+              {isCfDns && <Cloud className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />}
+              <span>{row.dnsProvider}</span>
+            </span>
+          );
+        },
       },
       {
         key: 'daysRemaining',
@@ -1571,7 +1634,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
           </div>
 
           <SortableTable
-            caption="Infomaniak domain renewals, TLS certificate validity, and Cloudflare 7-day traffic and threats"
+            caption="Domain registrars, live DNS/nameserver providers, renewals, TLS certificate validity, and Cloudflare 7-day traffic"
             columns={domainColumns}
             rows={snapshot.cloud.portfolio}
             rowKey={(row) => row.domain}

@@ -5,6 +5,7 @@ import {
   cloudflareZones,
   coolifyInstances,
   coolifyResources,
+  domainDnsInfo,
   gscDailyMetrics,
   gscProperties,
   gscTopKeywords,
@@ -19,6 +20,7 @@ import {
   type CloudflareZoneRow,
   type CoolifyInstanceRow,
   type CoolifyResourceRow,
+  type DomainDnsInfoRow,
   type GscDailyMetricRow,
   type GscTopKeywordRow,
   type GscTopPageRow,
@@ -32,6 +34,8 @@ import {
   getAlertChannelsConfig,
   type AlertChannelConfig,
 } from '@/lib/clients/ntfy';
+import { extractApexDomain } from '@/lib/clients/domain-intel';
+import { runFullSync, syncDomainIntel } from '@/lib/sync';
 import {
   getFailoverStatus,
   type FailoverStatusSummary,
@@ -42,7 +46,6 @@ import {
 } from '@/lib/host-metrics';
 import type { ResponseTimePoint } from '@/lib/clients/uptimerobot';
 import { formatDeltaPercent } from '@/lib/format';
-import { runFullSync } from '@/lib/sync';
 
 export type SeoPeriodDays = 7 | 28 | 90;
 
@@ -114,7 +117,12 @@ export interface ActiveIncident {
 
 export interface DomainPortfolioRow {
   domain: string;
-  registrar: 'Infomaniak' | 'External';
+  registrar: string | null;
+  registrarRaw: string | null;
+  registrarUrl: string | null;
+  dnsProvider: string | null;
+  nameservers: string[];
+  cfZoneStatus: string | null;
   expiredAt: string | null;
   daysRemaining: number | null;
   ssl: SslCertificateRow | null;
@@ -732,19 +740,96 @@ export async function getDashboardSnapshot(options?: {
     ...ikByDomain.keys(),
     ...cfByZone.keys(),
   ]);
+  for (const r of resources) {
+    if (r.isMock || !r.fqdn) continue;
+    for (const part of r.fqdn.split(',')) {
+      const apex = extractApexDomain(part);
+      if (apex) allRootDomains.add(apex);
+    }
+  }
+  for (const m of monitorViews) {
+    if (m.isMock) continue;
+    const apex = extractApexDomain(m.url);
+    if (apex) allRootDomains.add(apex);
+  }
+  for (const p of props) {
+    if (p.isMock) continue;
+    const apex = extractApexDomain(p.siteUrl);
+    if (apex) allRootDomains.add(apex);
+  }
+
+  let dnsInfoRows = db.select().from(domainDnsInfo).all();
+  if (dnsInfoRows.length === 0 && allRootDomains.size > 0) {
+    // First page load after upgrade: populate DNS/RDAP once with a bounded 4.5s timeout
+    await Promise.race([
+      syncDomainIntel(false).catch(() => 0),
+      new Promise<number>((resolve) => setTimeout(() => resolve(0), 4500)),
+    ]);
+    dnsInfoRows = db.select().from(domainDnsInfo).all();
+  }
+  const dnsByDomain = new Map<string, DomainDnsInfoRow>(
+    dnsInfoRows.map((d) => [d.domain.toLowerCase(), d])
+  );
+
   const portfolio: DomainPortfolioRow[] = [...allRootDomains].map((dom) => {
     const ik = ikByDomain.get(dom) ?? null;
     const cf = cfByZone.get(dom) ?? null;
     const ssl = sslByRoot.get(dom) ?? null;
+    const intel = dnsByDomain.get(dom) ?? null;
+
+    let nameservers: string[] = [];
+    if (intel?.nameserversJson) {
+      try {
+        const parsed = JSON.parse(intel.nameserversJson);
+        if (Array.isArray(parsed)) {
+          nameservers = parsed.filter((x): x is string => typeof x === 'string');
+        }
+      } catch {
+        nameservers = [];
+      }
+    }
+
+    const registrar = ik ? 'Infomaniak' : intel?.registrar ?? null;
+    const registrarRaw = ik
+      ? 'Infomaniak Network SA'
+      : intel?.registrarRaw ?? null;
+    const registrarUrl = ik
+      ? 'https://manager.infomaniak.com'
+      : intel?.registrarUrl ?? null;
+
+    const dnsProvider =
+      intel?.dnsProvider ??
+      (cf?.status === 'active'
+        ? 'Cloudflare'
+        : ik
+          ? 'Infomaniak'
+          : null);
+
+    const expiredAt = ik?.expiredAt ?? intel?.rdapExpiresAt ?? null;
+    const daysRemaining =
+      ik?.daysRemaining !== null && ik?.daysRemaining !== undefined
+        ? ik.daysRemaining
+        : intel?.rdapExpiresAt
+          ? Math.floor(
+              (Date.parse(intel.rdapExpiresAt) - Date.now()) /
+                (24 * 60 * 60 * 1000)
+            )
+          : null;
+
     const cacheHitPct =
       cf && cf.requests7d > 0
         ? Math.round((cf.cachedRequests7d / cf.requests7d) * 1000) / 10
         : null;
     return {
       domain: dom,
-      registrar: ik ? 'Infomaniak' : 'External',
-      expiredAt: ik?.expiredAt ?? null,
-      daysRemaining: ik?.daysRemaining ?? null,
+      registrar,
+      registrarRaw,
+      registrarUrl,
+      dnsProvider,
+      nameservers,
+      cfZoneStatus: cf?.status ?? null,
+      expiredAt,
+      daysRemaining,
       ssl,
       cloudflareZone: cf,
       cacheHitPct,
