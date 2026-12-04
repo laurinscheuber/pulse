@@ -642,6 +642,45 @@ async function evaluateIncidentTransitions(
     });
   }
 
+  // On standby/failover nodes, actively watch Primary Pulse health for instant VPS outage alerting
+  const currentNodeName = process.env.NODE_NAME?.trim() || '';
+  const isStandbyNode = /failover|mac|secondary/i.test(currentNodeName);
+  const primaryHealthUrl = process.env.PRIMARY_HEALTH_URL?.trim() || '';
+  let primaryPulseReachable = true;
+
+  if (isStandbyNode && primaryHealthUrl) {
+    let primaryErr: string | null = null;
+    try {
+      const probeUrl = new URL(primaryHealthUrl);
+      probeUrl.searchParams.set('_cb', String(Date.now()));
+      const res = await fetch(probeUrl.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4000),
+      });
+      const json = (await res.json().catch(() => null)) as { status?: string } | null;
+      primaryPulseReachable = res.ok && json?.status === 'ok';
+      if (!primaryPulseReachable) {
+        primaryErr = `HTTP ${res.status}`;
+      }
+    } catch (err) {
+      primaryPulseReachable = false;
+      primaryErr = err instanceof Error ? err.message : 'unreachable';
+    }
+
+    observed.push({
+      key: 'peer:primary-pulse',
+      source: 'coolify',
+      severity: 'critical',
+      label: 'Primary Cloud VPS (Pulse)',
+      state: primaryPulseReachable ? 'ok' : 'alert',
+      detail: primaryPulseReachable
+        ? `Primary Cloud VPS (${primaryHealthUrl}) is reachable again`
+        : `Primary Cloud VPS (${primaryHealthUrl}) unreachable (${primaryErr ?? 'timeout'}) — Mac mini failover active`,
+    });
+  }
+
   if (observed.length === 0) return;
 
   const existing = db.select().from(alertStates).all();
@@ -733,7 +772,22 @@ async function evaluateIncidentTransitions(
       .run();
   }
 
-  if (newAlerts.length > 0) {
+  // Active-passive alert ownership: standby node suppresses duplicate alerts while Primary VPS
+  // is healthy, but immediately takes over dispatching if Primary VPS is unreachable or recovering.
+  const hasPrimaryTransition = (items: ObservedCheck[]) =>
+    items.some(
+      (i) =>
+        i.key === 'peer:primary-pulse' || i.key === 'coolify:instance:Cloud VPS'
+    );
+  const canDispatchOnThisNode =
+    !isStandbyNode ||
+    !primaryPulseReachable ||
+    process.env.FORCE_STANDBY_ALERTS === 'true';
+
+  if (
+    newAlerts.length > 0 &&
+    (canDispatchOnThisNode || hasPrimaryTransition(newAlerts))
+  ) {
     const hasCritical = newAlerts.some((a) => a.severity === 'critical');
     await sendNtfyAlert({
       title:
@@ -747,7 +801,10 @@ async function evaluateIncidentTransitions(
     });
   }
 
-  if (recoveries.length > 0) {
+  if (
+    recoveries.length > 0 &&
+    (canDispatchOnThisNode || hasPrimaryTransition(recoveries))
+  ) {
     await sendNtfyAlert({
       title:
         recoveries.length === 1

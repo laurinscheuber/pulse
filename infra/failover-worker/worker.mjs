@@ -8,7 +8,9 @@
  * Diagnostics endpoint on every routed host: GET /_failover/status
  */
 
-const FAILOVER_STATUS_CODES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 530]);
+const FAILOVER_STATUS_CODES = new Set([
+  502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 530,
+]);
 const PRIMARY_TIMEOUT_MS = 4500;
 const HEALTH_TIMEOUT_MS = 2500;
 
@@ -21,6 +23,7 @@ const ROUTES = {
     primary: 'https://pulse-vps.scheuber.dev',
     failover: 'https://pulse-mac.scheuber.dev',
     healthPath: '/api/health',
+    noCache: true,
   },
   'privattools.ch': {
     primary: 'https://privattools-vps.scheuber.dev',
@@ -82,14 +85,31 @@ const ROUTES = {
     failover: 'https://volleymutschellen-mac.scheuber.dev',
     healthPath: '/',
   },
+  'bridgy-plugin.ch': {
+    primary: 'https://bridgy-vps.scheuber.dev',
+    failover: 'https://bridgy-mac.scheuber.dev',
+    healthPath: '/',
+  },
+  'www.bridgy-plugin.ch': {
+    primary: 'https://bridgy-vps.scheuber.dev',
+    failover: 'https://bridgy-mac.scheuber.dev',
+    healthPath: '/',
+  },
 };
 
 async function probeOrigin(origin, healthPath, label) {
   const started = Date.now();
   try {
-    const res = await fetch(`${origin}${healthPath}`, {
+    const probeUrl = new URL(healthPath, origin);
+    probeUrl.searchParams.set('_cb', String(Date.now()));
+    const res = await fetch(probeUrl.toString(), {
       method: 'GET',
-      headers: { 'User-Agent': 'pulse-failover-probe/2.0' },
+      headers: {
+        Accept: 'application/json, text/html;q=0.9',
+        'Cache-Control': 'no-cache',
+        'User-Agent': 'pulse-failover-probe/2.1',
+      },
+      cf: { cacheTtl: 0, cacheEverything: false },
       signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
     });
     const latencyMs = Date.now() - started;
@@ -98,10 +118,14 @@ async function probeOrigin(origin, healthPath, label) {
     if (ct.includes('application/json')) {
       payload = await res.json().catch(() => null);
     }
+    const ok =
+      res.status >= 200 &&
+      res.status < 400 &&
+      (!payload || payload.status === undefined || payload.status === 'ok');
     return {
       origin,
       label,
-      ok: res.status >= 200 && res.status < 400,
+      ok,
       httpStatus: res.status,
       latencyMs,
       payload,
@@ -118,7 +142,13 @@ async function probeOrigin(origin, healthPath, label) {
   }
 }
 
-async function proxyToOrigin(request, targetOrigin, originalHost, failoverActive) {
+async function proxyToOrigin(
+  request,
+  targetOrigin,
+  originalHost,
+  failoverActive,
+  noCache
+) {
   const incomingUrl = new URL(request.url);
   const targetUrl = new URL(
     incomingUrl.pathname + incomingUrl.search,
@@ -130,6 +160,12 @@ async function proxyToOrigin(request, targetOrigin, originalHost, failoverActive
   headers.set('X-Forwarded-Proto', 'https');
   headers.set('X-Pulse-Failover-Active', failoverActive ? 'true' : 'false');
   headers.delete('host');
+  headers.delete('cf-connecting-ip');
+
+  const bypassCache =
+    Boolean(noCache) ||
+    request.method !== 'GET' ||
+    incomingUrl.pathname.startsWith('/api/');
 
   const init = {
     method: request.method,
@@ -137,6 +173,9 @@ async function proxyToOrigin(request, targetOrigin, originalHost, failoverActive
     redirect: 'manual',
     signal: AbortSignal.timeout(failoverActive ? 15000 : PRIMARY_TIMEOUT_MS),
   };
+  if (bypassCache) {
+    init.cf = { cacheTtl: 0, cacheEverything: false };
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     init.body = request.clone().body;
   }
@@ -184,12 +223,23 @@ const worker = {
           failover,
           checkedAt: new Date().toISOString(),
         },
-        { headers: { 'Cache-Control': 'no-store' } }
+        {
+          headers: {
+            'Cache-Control': 'no-store, no-cache, max-age=0',
+            'CDN-Cache-Control': 'no-store',
+          },
+        }
       );
     }
 
     try {
-      const primaryRes = await proxyToOrigin(request, route.primary, host, false);
+      const primaryRes = await proxyToOrigin(
+        request,
+        route.primary,
+        host,
+        false,
+        route.noCache
+      );
       if (!FAILOVER_STATUS_CODES.has(primaryRes.status)) {
         return withOriginHeaders(primaryRes, 'vps-primary', false);
       }
@@ -198,12 +248,19 @@ const worker = {
     }
 
     try {
-      const failoverRes = await proxyToOrigin(request, route.failover, host, true);
+      const failoverRes = await proxyToOrigin(
+        request,
+        route.failover,
+        host,
+        true,
+        route.noCache
+      );
       return withOriginHeaders(failoverRes, 'mac-mini-failover', true);
     } catch (err) {
       return Response.json(
         {
-          error: 'Both Primary Cloud VPS and Mac mini Failover origins are unreachable.',
+          error:
+            'Both Primary Cloud VPS and Mac mini Failover origins are unreachable.',
           host,
           detail: err instanceof Error ? err.message : String(err),
         },

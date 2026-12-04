@@ -4,6 +4,13 @@ import { checkDatabaseHealth } from '@/db';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  'CDN-Cache-Control': 'no-store',
+  'Cloudflare-CDN-Cache-Control': 'no-store',
+  Pragma: 'no-cache',
+} as const;
+
 export async function GET() {
   const node = process.env.NODE_NAME?.trim() || 'unknown';
   const dbCheck = checkDatabaseHealth();
@@ -19,7 +26,7 @@ export async function GET() {
       },
       {
         status: 503,
-        headers: { 'Cache-Control': 'no-store, max-age=0' },
+        headers: NO_STORE_HEADERS,
       }
     );
   }
@@ -34,7 +41,7 @@ export async function GET() {
     },
     {
       status: 200,
-      headers: { 'Cache-Control': 'no-store, max-age=0' },
+      headers: NO_STORE_HEADERS,
     }
   );
 }

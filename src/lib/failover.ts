@@ -30,9 +30,15 @@ async function probeRemoteHealth(
 ): Promise<{ ok: boolean; latencyMs: number; nodeName: string | null; error: string | null }> {
   const started = performance.now();
   try {
-    const res = await fetch(url, {
+    const bustUrl = new URL(url);
+    bustUrl.searchParams.set('_cb', String(Date.now()));
+    const res = await fetch(bustUrl.toString(), {
       method: 'GET',
-      headers: { Accept: 'application/json', 'User-Agent': 'pulse-peer-check/1.0' },
+      headers: {
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
+        'User-Agent': 'pulse-peer-check/1.0',
+      },
       cache: 'no-store',
       signal: AbortSignal.timeout(2500),
     });

@@ -2,7 +2,7 @@ name = "pulse-failover"
 main = "worker.mjs"
 compatibility_date = "2025-12-01"
 
-# Active route (Phase 2 adds the 5 stateless critical domains once mirrored on Mac mini):
+# Active route (enable the stateless critical domains once mirrored on Mac mini):
 # routes = [
 #   { pattern = "pulse.scheuber.dev/*", zone_name = "scheuber.dev" },
 #   { pattern = "privattools.ch/*", zone_name = "privattools.ch" },
@@ -17,4 +17,6 @@ compatibility_date = "2025-12-01"
 #   { pattern = "www.scheuber-it.ch/*", zone_name = "scheuber-it.ch" },
 #   { pattern = "volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
 #   { pattern = "www.volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
+#   { pattern = "bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
+#   { pattern = "www.bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
 # ]
