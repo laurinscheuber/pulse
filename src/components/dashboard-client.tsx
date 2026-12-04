@@ -6,7 +6,6 @@ import {
   Activity,
   ChevronDown,
   ChevronRight,
-  Clock,
   Cloud,
   ExternalLink,
   HardDrive,
@@ -52,6 +51,7 @@ import { TrendBadge } from '@/components/trend-badge';
 import { MiniSparkline } from '@/components/mini-sparkline';
 import { SortableTable, type TableColumn } from '@/components/sortable-table';
 import { HealthHero } from '@/components/health-hero';
+import { IncidentHistoryPanel } from '@/components/incident-history-panel';
 import { SiteIcon } from '@/components/site-icon';
 
 interface DashboardClientProps {
@@ -182,16 +182,6 @@ function uptimeTone(pct: number): string {
 
 function formatGiB(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)}G`;
-}
-
-function formatDurationCompact(sec: number | null): string {
-  if (sec === null || sec < 0) return 'ongoing';
-  if (sec < 60) return `${sec}s`;
-  const mins = Math.floor(sec / 60);
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return remMins > 0 ? `${hrs}h ${remMins}m` : `${hrs}h`;
 }
 
 function metricBarColor(pct: number): string {
@@ -1716,118 +1706,101 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         />
       </section>
 
-      {/* Quiet Collapsible Footer Drawers: Incident History (MTTR) & Sync Log */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <details className="pulse-card group border border-subtle bg-surface">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-            <span className="inline-flex items-center gap-2">
-              <Clock className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
-              <span className="font-medium text-ink-secondary">
-                Incident History
+      {/* Collapsible Footer Panels: Incident History (MTTR Timeline) & Sync Log */}
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+        <IncidentHistoryPanel history={snapshot.incidentHistory} />
+
+        <details className="pulse-card group overflow-hidden border border-subtle bg-surface">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-xs transition-colors hover:bg-elevated/40 [&::-webkit-details-marker]:hidden">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="pulse-icon-badge" aria-hidden="true">
+                <Terminal className="h-3.5 w-3.5" />
               </span>
-              <span className="font-mono text-[11px] tabular-nums">
-                &middot; {snapshot.incidentHistory.last30dCount} (30d)
-                {snapshot.incidentHistory.avgMttrSec !== null
-                  ? ` · MTTR ${formatDurationCompact(snapshot.incidentHistory.avgMttrSec)}`
-                  : ''}
-              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold tracking-tight text-ink">
+                    Sync &amp; Activity Log
+                  </span>
+                  {snapshot.recentLogs[0] && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                        snapshot.recentLogs[0].status === 'success'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald'
+                          : snapshot.recentLogs[0].status === 'partial'
+                            ? 'border-amber-500/30 bg-amber-500/10 text-accent-amber'
+                            : 'border-rose-500/30 bg-rose-500/10 text-accent-rose'
+                      }`}
+                    >
+                      {snapshot.recentLogs[0].status}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 font-mono text-[10px] text-ink-muted tabular-nums">
+                  Last sync {formatRelativeTime(snapshot.lastSyncAt)}
+                  {snapshot.recentLogs[0]?.durationMs !== null &&
+                  snapshot.recentLogs[0]?.durationMs !== undefined
+                    ? ` · ${snapshot.recentLogs[0].durationMs}ms`
+                    : ''}
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset text-ink-muted transition-colors group-hover:border-accent-sky/40 group-hover:text-ink">
+              <ChevronDown
+                className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
+                aria-hidden="true"
+              />
             </span>
-            <ChevronDown
-              className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-              aria-hidden="true"
-            />
           </summary>
 
-          <div className="divide-y divide-subtle border-t border-subtle font-mono text-[11px]">
-            {snapshot.incidentHistory.events.length === 0 ? (
-              <p className="px-4 py-4 text-ink-muted">
-                No outages recorded yet. Transitions (Up/Down, SSL, Host pressure) appear here automatically.
+          <div className="pulse-scroll-thin max-h-[380px] divide-y divide-subtle/80 overflow-y-auto border-t border-subtle">
+            {snapshot.recentLogs.length === 0 ? (
+              <p className="px-4 py-6 text-center text-xs text-ink-muted">
+                No sync runs recorded yet.
               </p>
             ) : (
-              snapshot.incidentHistory.events.slice(0, 10).map((ev) => (
-                <div
-                  key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        ev.resolvedAt
-                          ? 'bg-emerald-500'
-                          : ev.severity === 'critical'
-                            ? 'bg-rose-500 animate-pulse'
-                            : 'bg-amber-500'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate font-medium text-ink-secondary">
-                      {ev.label}
-                    </span>
-                    <span className="hidden truncate text-ink-muted sm:inline">
-                      — {ev.detail}
-                    </span>
-                  </div>
-                  <span className="shrink-0 text-ink-muted tabular-nums">
-                    {ev.resolvedAt
-                      ? `Resolved (${formatDurationCompact(ev.durationSec)})`
-                      : 'Open'}{' '}
-                    &middot; {formatRelativeTime(ev.startedAt)}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </details>
-
-        <details className="pulse-card group border border-subtle bg-surface">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
-            <span className="inline-flex items-center gap-2">
-              <Terminal className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
-              <span className="font-medium text-ink-secondary">
-                Sync &amp; Activity Log
-              </span>
-              <span className="font-mono text-[11px]">
-                &middot; Last sync {formatRelativeTime(snapshot.lastSyncAt)}
-              </span>
-            </span>
-            <ChevronDown
-              className="h-3.5 w-3.5 transition-transform group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-
-          <div className="divide-y divide-subtle border-t border-subtle font-mono text-[11px]">
-            {snapshot.recentLogs.length === 0 ? (
-              <p className="px-4 py-4 text-ink-muted">No sync runs recorded yet.</p>
-            ) : (
-              snapshot.recentLogs.slice(0, 8).map((log) => (
+              snapshot.recentLogs.slice(0, 10).map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
+                  className="flex flex-col gap-1 px-4 py-2.5 transition-colors hover:bg-elevated/45"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        log.status === 'success'
-                          ? 'bg-emerald-500'
-                          : log.status === 'partial'
-                            ? 'bg-amber-500'
-                            : 'bg-rose-500'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="shrink-0 text-ink-secondary">{log.trigger}</span>
-                    <span className="shrink-0 text-ink-muted">{log.status}</span>
-                    {log.message && (
-                      <span className="min-w-0 truncate text-ink-muted">
-                        — {log.message}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          log.status === 'success'
+                            ? 'bg-emerald-500'
+                            : log.status === 'partial'
+                              ? 'bg-amber-500'
+                              : 'bg-rose-500'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="rounded border border-subtle bg-inset px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase text-ink-secondary">
+                        {log.trigger}
                       </span>
-                    )}
+                      <span
+                        className={`font-mono text-[10px] font-medium ${
+                          log.status === 'success'
+                            ? 'text-accent-emerald'
+                            : log.status === 'partial'
+                              ? 'text-accent-amber'
+                              : 'text-accent-rose'
+                        }`}
+                      >
+                        {log.status}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+                      {log.durationMs !== null ? `${log.durationMs}ms · ` : ''}
+                      {formatRelativeTime(log.finishedAt ?? log.startedAt)}
+                    </span>
                   </div>
-                  <span className="text-ink-muted tabular-nums">
-                    {log.durationMs !== null ? `${log.durationMs}ms · ` : ''}
-                    {formatRelativeTime(log.finishedAt ?? log.startedAt)}
-                  </span>
+                  {log.message && (
+                    <p className="break-words pl-3.5 font-mono text-[10px] leading-relaxed text-ink-muted">
+                      {log.message}
+                    </p>
+                  )}
                 </div>
               ))
             )}
