@@ -12,7 +12,7 @@ interface SiteIconProps {
 }
 
 const PALETTE = [
-  'bg-sky-500/15 text-accent-sky border-sky-500/25',
+  'bg-accent-sky/15 text-accent-sky border-accent-sky/25',
   'bg-emerald-500/15 text-accent-emerald border-emerald-500/25',
   'bg-violet-500/15 text-accent-violet border-violet-500/25',
   'bg-amber-500/15 text-accent-amber border-amber-500/25',

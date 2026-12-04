@@ -59,7 +59,7 @@ function toneClass(tone?: PaletteSearchItem['badgeTone']): string {
     case 'rose':
       return 'border-rose-500/35 bg-rose-500/10 text-accent-rose';
     case 'sky':
-      return 'border-sky-500/35 bg-sky-500/10 text-accent-sky';
+      return 'border-accent-sky/35 bg-accent-sky/12 text-accent-sky';
     default:
       return 'border-subtle bg-elevated text-ink-muted';
   }
@@ -304,7 +304,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
     }
     switch (item.group) {
       case 'Projects':
-        return <Server className="h-3.5 w-3.5 text-accent-emerald" aria-hidden="true" />;
+        return <Server className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />;
       case 'Uptime':
         return <Activity className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />;
       default:
@@ -319,9 +319,9 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         onClick={openModal}
         aria-label={`Search projects, monitors, and SEO properties (${shortcutLabel})`}
         title={`Quick Search (${shortcutLabel})`}
-        className="topbar-icon-btn inline-flex items-center justify-center gap-2 rounded-md border border-subtle bg-inset p-2 text-xs text-ink-muted transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2.5 sm:py-1.5"
+        className="topbar-icon-btn inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] border border-subtle bg-inset p-2 text-xs text-ink-muted transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2.5 sm:py-1.5"
       >
-        <Search className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+        <Search className="h-4 w-4 shrink-0 text-accent-sky sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden md:inline">Search…</span>
         <kbd className="hidden rounded border border-subtle bg-surface px-1.5 py-0.2 font-mono text-[10px] text-ink-muted sm:inline">
           {shortcutLabel}
@@ -333,14 +333,14 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         ref={dialogRef}
         {...({ closedby: 'any' } as Record<string, string>)}
         aria-labelledby={titleId}
-        className="pulse-card m-auto mt-[max(0.75rem,env(safe-area-inset-top,0px))] w-[min(calc(100dvw-1rem),34rem)] overflow-hidden border border-subtle bg-surface p-0 text-ink shadow-2xl shadow-black/40 sm:mt-[12dvh]"
+        className="pulse-dialog m-auto mt-[max(0.75rem,env(safe-area-inset-top,0px))] w-[min(calc(100dvw-1rem),34rem)] overflow-hidden p-0 text-ink sm:mt-[12dvh]"
       >
         <h1 id={titleId} className="sr-status">
           Quick search across projects, monitors, and SEO properties
         </h1>
 
         <div className="flex items-center gap-2.5 border-b border-subtle px-3.5 py-2.5">
-          <Search className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+          <Search className="h-4 w-4 shrink-0 text-accent-sky" aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
@@ -353,13 +353,27 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
             onKeyDown={handleKeyDown}
             placeholder="Search projects, domains, servers, SEO, or actions…"
             aria-label="Search query"
-            className="w-full bg-transparent text-base text-ink placeholder:text-ink-muted focus:outline-none sm:text-sm"
+            className="w-full appearance-none rounded-none border-0 bg-transparent text-base text-ink shadow-none placeholder:text-ink-muted focus:outline-none sm:text-sm"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setActiveIndex(0);
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear search query"
+              className="rounded px-1.5 py-0.5 font-mono text-[10px] text-ink-muted hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+            >
+              Clear
+            </button>
+          )}
           <button
             type="button"
             onClick={closeModal}
             aria-label="Close search"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:h-6 sm:w-6"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-ink-muted hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:h-6 sm:w-6"
           >
             <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>
@@ -380,9 +394,9 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
                       type="button"
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => executeItem(item)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-2.5 py-2 text-left transition-colors ${
                         isSelected
-                          ? 'bg-elevated text-ink ring-1 ring-subtle'
+                          ? 'bg-accent-sky/12 text-ink ring-1 ring-accent-sky/35'
                           : 'text-ink-secondary hover:bg-elevated/60'
                       }`}
                     >

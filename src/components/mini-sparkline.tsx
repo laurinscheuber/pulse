@@ -8,7 +8,7 @@ interface MiniSparklineProps {
 
 export function MiniSparkline({
   values,
-  color = '#38bdf8',
+  color = 'var(--accent-sky)',
   width = 88,
   height = 24,
   ariaLabel = 'Trend sparkline',

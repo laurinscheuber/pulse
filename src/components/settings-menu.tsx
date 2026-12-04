@@ -230,10 +230,10 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
         aria-label="Dashboard settings"
         title="Settings (design, theme, timeframe, alerts)"
         style={triggerStyle}
-        className={`topbar-icon-btn inline-flex items-center justify-center rounded-md border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:p-1.5 ${
+        className={`topbar-icon-btn inline-flex items-center justify-center rounded-[var(--radius-control)] border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:p-1.5 ${
           open
-            ? 'border-accent-sky/60 bg-elevated text-ink'
-            : 'border-subtle bg-inset text-ink-secondary hover:border-strong hover:text-ink'
+            ? 'border-accent-sky/60 bg-accent-sky/12 text-accent-sky'
+            : 'border-subtle bg-inset text-ink-secondary hover:border-accent-sky/50 hover:text-ink'
         }`}
       >
         <Settings
@@ -263,7 +263,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
               <button
                 type="button"
                 onClick={resetDesignPreferences}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-ink-muted transition-colors hover:bg-inset hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-ink-muted transition-colors hover:bg-inset hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky"
               >
                 <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
                 <span>Reset</span>
@@ -311,7 +311,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                     onClick={() => applyThemePreference(opt.id)}
                     className={`inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                       active
-                        ? 'bg-surface text-ink shadow-xs ring-1 ring-subtle'
+                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -350,7 +350,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                     onClick={() => applyAccentPreference(opt.id)}
                     className={`group flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-accent-sky ${
                       active
-                        ? 'border-accent-sky bg-elevated shadow-xs'
+                        ? 'border-accent-sky bg-accent-sky/12 shadow-xs'
                         : 'border-subtle bg-inset hover:border-strong'
                     }`}
                   >
@@ -391,7 +391,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                     onClick={() => applySurfacePreference(opt.id)}
                     className={`rounded-md py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                       active
-                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
+                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -423,7 +423,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                       onClick={() => applyDensityPreference(opt.id)}
                       className={`rounded-md py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                         active
-                          ? 'bg-surface text-ink shadow-xs ring-1 ring-subtle'
+                          ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -453,7 +453,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                       onClick={() => applyRadiusPreference(opt.id)}
                       className={`rounded-md py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                         active
-                          ? 'bg-surface text-ink shadow-xs ring-1 ring-subtle'
+                          ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                           : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -485,7 +485,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                     onClick={() => saveSeoPeriod(days)}
                     className={`rounded-md py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                       active
-                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
+                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -500,7 +500,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
           <div className="space-y-2 border-t border-subtle pt-3">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                <Bell className="h-3 w-3" aria-hidden="true" />
+                <Bell className="h-3 w-3 text-accent-sky" aria-hidden="true" />
                 Incident Alerts
               </span>
               <span className="font-mono text-[10px] text-ink-muted">

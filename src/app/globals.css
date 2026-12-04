@@ -3,32 +3,37 @@
 :root {
   color-scheme: light dark;
 
-  /* Raw palette tokens */
-  --bg-canvas-light: #f3f4f6;
-  --bg-canvas-dark: #09090b;
+  /* Raw neutral base tokens (tinted smoothly by --accent-sky via color-mix below) */
+  --bg-canvas-light: #f3f5f8;
+  --bg-canvas-dark: #090a0e;
   --bg-surface-light: #ffffff;
-  --bg-surface-dark: #111115;
+  --bg-surface-dark: #111218;
   --bg-elevated-light: #f8fafc;
-  --bg-elevated-dark: #18181f;
-  --bg-inset-light: #f1f3f5;
-  --bg-inset-dark: #0c0c10;
-  --bg-hover-light: rgba(9, 9, 11, 0.038);
-  --bg-hover-dark: rgba(255, 255, 255, 0.038);
+  --bg-elevated-dark: #181a22;
+  --bg-inset-light: #eef1f6;
+  --bg-inset-dark: #0c0d12;
+  --bg-hover-light: rgba(9, 9, 11, 0.04);
+  --bg-hover-dark: rgba(255, 255, 255, 0.045);
 
-  --border-subtle-light: #e2e5ea;
-  --border-subtle-dark: #26272e;
-  --border-strong-light: #cfd4dc;
-  --border-strong-dark: #3d3f4a;
+  --border-subtle-light: #dfe4ec;
+  --border-subtle-dark: #252731;
+  --border-strong-light: #cbd2df;
+  --border-strong-dark: #3b3e4c;
 
   --text-primary-light: #09090b;
   --text-primary-dark: #f4f4f6;
   --text-secondary-light: #3f3f46;
   --text-secondary-dark: #a6a7b3;
-  --text-muted-light: #696a73;
-  --text-muted-dark: #7d7e8a;
+  --text-muted-light: #656772;
+  --text-muted-dark: #818391;
 
   --accent-sky-light: #0284c7;
   --accent-sky-dark: #38bdf8;
+  --accent-harmony-light: #0d9488;
+  --accent-harmony-dark: #2dd4bf;
+  --accent-contrast-light: #ffffff;
+  --accent-contrast-dark: #09090b;
+
   --accent-emerald-light: #059669;
   --accent-emerald-dark: #34d399;
   --accent-amber-light: #d97706;
@@ -38,10 +43,30 @@
   --accent-violet-light: #7c3aed;
   --accent-violet-dark: #a78bfa;
 
-  --scrollbar-track-light: #f3f4f6;
-  --scrollbar-track-dark: #111115;
-  --scrollbar-thumb-light: #c2c5ce;
-  --scrollbar-thumb-dark: #3d3f4a;
+  --scrollbar-track-light: var(--bg-canvas-light);
+  --scrollbar-track-dark: var(--bg-canvas-dark);
+  --scrollbar-thumb-light: #bfc5d0;
+  --scrollbar-thumb-dark: #3d404d;
+
+  /* Subtle primary-accent-tinted neutral surfaces & borders (progressive enhancement) */
+  @supports (color: color-mix(in oklab, white, black)) {
+    --bg-canvas-light: color-mix(in oklab, var(--accent-sky-light) 5.5%, #f7f8fa);
+    --bg-canvas-dark: color-mix(in oklab, var(--accent-sky-dark) 6%, #08090d);
+    --bg-surface-light: color-mix(in oklab, var(--accent-sky-light) 1.2%, #ffffff);
+    --bg-surface-dark: color-mix(in oklab, var(--accent-sky-dark) 3.5%, #111218);
+    --bg-elevated-light: color-mix(in oklab, var(--accent-sky-light) 4.2%, #fafbfd);
+    --bg-elevated-dark: color-mix(in oklab, var(--accent-sky-dark) 6.5%, #171922);
+    --bg-inset-light: color-mix(in oklab, var(--accent-sky-light) 7.5%, #f0f2f6);
+    --bg-inset-dark: color-mix(in oklab, var(--accent-sky-dark) 5%, #0c0d13);
+    --bg-hover-light: color-mix(in oklab, var(--accent-sky-light) 7%, transparent);
+    --bg-hover-dark: color-mix(in oklab, var(--accent-sky-dark) 9%, transparent);
+    --border-subtle-light: color-mix(in oklab, var(--accent-sky-light) 13%, #e2e5ec);
+    --border-subtle-dark: color-mix(in oklab, var(--accent-sky-dark) 15%, #242630);
+    --border-strong-light: color-mix(in oklab, var(--accent-sky-light) 24%, #cbd0dc);
+    --border-strong-dark: color-mix(in oklab, var(--accent-sky-dark) 26%, #3b3e4c);
+    --scrollbar-thumb-light: color-mix(in oklab, var(--accent-sky-light) 22%, #bfc5d0);
+    --scrollbar-thumb-dark: color-mix(in oklab, var(--accent-sky-dark) 24%, #3d404d);
+  }
 
   /* Design tokens driven by Settings (Radius, Surface Depth, Density) */
   --radius-card: 0.75rem;
@@ -52,13 +77,81 @@
   --section-gap: 1.25rem;
 
   --shadow-card-light:
-    0 1px 2px rgba(9, 9, 11, 0.04),
-    0 4px 12px -4px rgba(9, 9, 11, 0.05);
+    0 1px 2px color-mix(in oklab, var(--accent-sky-light) 10%, rgba(9, 9, 11, 0.05)),
+    0 6px 18px -6px color-mix(in oklab, var(--accent-sky-light) 12%, rgba(9, 9, 11, 0.06));
   --shadow-card-dark:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 8px 20px -8px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    0 1px 2px rgba(0, 0, 0, 0.38),
+    0 10px 24px -10px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --shadow-card: var(--shadow-card-light);
+
+  /* Apple Liquid Glass refractive layer tokens */
+  --glass-card-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 94%, var(--accent-sky-light)) 58%, transparent);
+  --glass-card-bg-dark: color-mix(in oklab, color-mix(in oklab, #171a25 88%, var(--accent-sky-dark)) 54%, transparent);
+  --glass-popover-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 95%, var(--accent-sky-light)) 78%, transparent);
+  --glass-popover-bg-dark: color-mix(in oklab, color-mix(in oklab, #131620 90%, var(--accent-sky-dark)) 78%, transparent);
+  --glass-header-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 92%, var(--accent-sky-light)) 62%, transparent);
+  --glass-header-bg-dark: color-mix(in oklab, color-mix(in oklab, #0e1018 88%, var(--accent-sky-dark)) 60%, transparent);
+  --glass-thead-bg-light: color-mix(in oklab, color-mix(in oklab, #ffffff 88%, var(--accent-sky-light)) 68%, transparent);
+  --glass-thead-bg-dark: color-mix(in oklab, color-mix(in oklab, #141722 86%, var(--accent-sky-dark)) 70%, transparent);
+  --glass-border-light: rgba(255, 255, 255, 0.8);
+  --glass-border-dark: color-mix(in oklab, var(--accent-sky-dark) 22%, rgba(255, 255, 255, 0.18));
+
+  --glass-sheen-light: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.14) 36%,
+    rgba(255, 255, 255, 0.03) 68%,
+    rgba(255, 255, 255, 0.24) 100%
+  );
+  --glass-sheen-dark: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(255, 255, 255, 0.035) 34%,
+    rgba(255, 255, 255, 0.0) 68%,
+    rgba(255, 255, 255, 0.055) 100%
+  );
+  --glass-sheen: var(--glass-sheen-light);
+
+  --glass-shadow-light:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1px 0 color-mix(in oklab, var(--accent-sky-light) 16%, rgba(15, 23, 42, 0.07)),
+    0 12px 32px -12px color-mix(in oklab, var(--accent-sky-light) 28%, rgba(15, 23, 42, 0.16)),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  --glass-shadow-dark:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.42),
+    0 18px 42px -12px rgba(0, 0, 0, 0.68),
+    0 2px 8px rgba(0, 0, 0, 0.36);
+  --glass-shadow: var(--glass-shadow-light);
+
+  --glass-popover-shadow-light:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.6),
+    0 24px 56px -14px color-mix(in oklab, var(--accent-sky-light) 26%, rgba(15, 23, 42, 0.24)),
+    0 6px 18px -4px rgba(15, 23, 42, 0.1);
+  --glass-popover-shadow-dark:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 28px 64px -12px rgba(0, 0, 0, 0.78),
+    0 6px 18px -4px rgba(0, 0, 0, 0.5);
+  --glass-popover-shadow: var(--glass-popover-shadow-light);
+
+  --glass-mesh-light:
+    radial-gradient(64% 48% at 10% 6%, color-mix(in oklab, var(--accent-sky-light) 26%, transparent), transparent 62%),
+    radial-gradient(58% 46% at 88% 12%, color-mix(in oklab, var(--accent-harmony-light) 22%, transparent), transparent 60%),
+    radial-gradient(60% 52% at 20% 66%, color-mix(in oklab, var(--accent-harmony-light) 15%, transparent), transparent 62%),
+    radial-gradient(56% 48% at 84% 84%, color-mix(in oklab, var(--accent-sky-light) 21%, transparent), transparent 60%),
+    linear-gradient(145deg, color-mix(in oklab, var(--accent-sky-light) 8%, #f4f6fa), color-mix(in oklab, var(--accent-harmony-light) 7%, #edf1f7));
+  --glass-mesh-dark:
+    radial-gradient(60% 48% at 12% 8%, color-mix(in oklab, var(--accent-sky-dark) 24%, transparent), transparent 60%),
+    radial-gradient(54% 44% at 86% 14%, color-mix(in oklab, var(--accent-harmony-dark) 19%, transparent), transparent 58%),
+    radial-gradient(58% 50% at 22% 68%, color-mix(in oklab, var(--accent-harmony-dark) 13%, transparent), transparent 62%),
+    radial-gradient(54% 46% at 82% 86%, color-mix(in oklab, var(--accent-sky-dark) 19%, transparent), transparent 60%),
+    linear-gradient(155deg, color-mix(in oklab, var(--accent-sky-dark) 7%, #06070c), color-mix(in oklab, var(--accent-harmony-dark) 5%, #080910));
+  --glass-mesh: var(--glass-mesh-light);
 
   /* Default (light) fallback before media query / light-dark() */
   --bg-canvas: var(--bg-canvas-light);
@@ -72,12 +165,19 @@
   --text-secondary: var(--text-secondary-light);
   --text-muted: var(--text-muted-light);
   --accent-sky: var(--accent-sky-light);
+  --accent-harmony: var(--accent-harmony-light);
+  --accent-contrast: var(--accent-contrast-light);
   --accent-emerald: var(--accent-emerald-light);
   --accent-amber: var(--accent-amber-light);
   --accent-rose: var(--accent-rose-light);
   --accent-violet: var(--accent-violet-light);
   --scrollbar-track: var(--scrollbar-track-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --glass-card-bg: var(--glass-card-bg-light);
+  --glass-popover-bg: var(--glass-popover-bg-light);
+  --glass-header-bg: var(--glass-header-bg-light);
+  --glass-thead-bg: var(--glass-thead-bg-light);
+  --glass-border: var(--glass-border-light);
 
   @media (prefers-color-scheme: dark) {
     --bg-canvas: var(--bg-canvas-dark);
@@ -91,6 +191,8 @@
     --text-secondary: var(--text-secondary-dark);
     --text-muted: var(--text-muted-dark);
     --accent-sky: var(--accent-sky-dark);
+    --accent-harmony: var(--accent-harmony-dark);
+    --accent-contrast: var(--accent-contrast-dark);
     --accent-emerald: var(--accent-emerald-dark);
     --accent-amber: var(--accent-amber-dark);
     --accent-rose: var(--accent-rose-dark);
@@ -98,16 +200,33 @@
     --scrollbar-track: var(--scrollbar-track-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
     --shadow-card: var(--shadow-card-dark);
+    --glass-card-bg: var(--glass-card-bg-dark);
+    --glass-popover-bg: var(--glass-popover-bg-dark);
+    --glass-header-bg: var(--glass-header-bg-dark);
+    --glass-thead-bg: var(--glass-thead-bg-dark);
+    --glass-border: var(--glass-border-dark);
+    --glass-sheen: var(--glass-sheen-dark);
+    --glass-shadow: var(--glass-shadow-dark);
+    --glass-popover-shadow: var(--glass-popover-shadow-dark);
+    --glass-mesh: var(--glass-mesh-dark);
   }
 
   /* Reflect explicit <meta name="color-scheme"> override into CSS color-scheme */
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
     --shadow-card: var(--shadow-card-dark);
+    --glass-sheen: var(--glass-sheen-dark);
+    --glass-shadow: var(--glass-shadow-dark);
+    --glass-popover-shadow: var(--glass-popover-shadow-dark);
+    --glass-mesh: var(--glass-mesh-dark);
   }
   &:has(> head > meta[name="color-scheme"][content="light"]) {
     color-scheme: light;
     --shadow-card: var(--shadow-card-light);
+    --glass-sheen: var(--glass-sheen-light);
+    --glass-shadow: var(--glass-shadow-light);
+    --glass-popover-shadow: var(--glass-popover-shadow-light);
+    --glass-mesh: var(--glass-mesh-light);
   }
 
   /* Modern automatic resolution following computed color-scheme */
@@ -123,12 +242,19 @@
     --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
     --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
     --accent-sky: light-dark(var(--accent-sky-light), var(--accent-sky-dark));
+    --accent-harmony: light-dark(var(--accent-harmony-light), var(--accent-harmony-dark));
+    --accent-contrast: light-dark(var(--accent-contrast-light), var(--accent-contrast-dark));
     --accent-emerald: light-dark(var(--accent-emerald-light), var(--accent-emerald-dark));
     --accent-amber: light-dark(var(--accent-amber-light), var(--accent-amber-dark));
     --accent-rose: light-dark(var(--accent-rose-light), var(--accent-rose-dark));
     --accent-violet: light-dark(var(--accent-violet-light), var(--accent-violet-dark));
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+    --glass-card-bg: light-dark(var(--glass-card-bg-light), var(--glass-card-bg-dark));
+    --glass-popover-bg: light-dark(var(--glass-popover-bg-light), var(--glass-popover-bg-dark));
+    --glass-header-bg: light-dark(var(--glass-header-bg-light), var(--glass-header-bg-dark));
+    --glass-thead-bg: light-dark(var(--glass-thead-bg-light), var(--glass-thead-bg-dark));
+    --glass-border: light-dark(var(--glass-border-light), var(--glass-border-dark));
   }
 
   accent-color: var(--accent-sky);
@@ -140,22 +266,42 @@
 :root[data-accent="emerald"] {
   --accent-sky-light: #047857;
   --accent-sky-dark: #34d399;
+  --accent-harmony-light: #0284c7;
+  --accent-harmony-dark: #38bdf8;
 }
 :root[data-accent="violet"] {
   --accent-sky-light: #6d28d9;
   --accent-sky-dark: #a78bfa;
+  --accent-harmony-light: #c026d3;
+  --accent-harmony-dark: #e879f9;
 }
 :root[data-accent="amber"] {
   --accent-sky-light: #b45309;
   --accent-sky-dark: #fbbf24;
+  --accent-harmony-light: #ea580c;
+  --accent-harmony-dark: #fb923c;
 }
 :root[data-accent="rose"] {
   --accent-sky-light: #be123c;
   --accent-sky-dark: #fb7185;
+  --accent-harmony-light: #db2777;
+  --accent-harmony-dark: #f472b6;
 }
 :root[data-accent="slate"] {
   --accent-sky-light: #18181b;
   --accent-sky-dark: #e4e4e7;
+  --accent-harmony-light: #52525b;
+  --accent-harmony-dark: #a1a1aa;
+}
+
+/* Settings: Apple Liquid Glass Surface Preset */
+:root[data-surface="glass"] {
+  --bg-inset-light: color-mix(in oklab, color-mix(in oklab, #ffffff 86%, var(--accent-sky-light)) 52%, transparent);
+  --bg-inset-dark: color-mix(in oklab, color-mix(in oklab, #0c0e16 84%, var(--accent-sky-dark)) 54%, transparent);
+  --bg-elevated-light: color-mix(in oklab, color-mix(in oklab, #ffffff 90%, var(--accent-sky-light)) 64%, transparent);
+  --bg-elevated-dark: color-mix(in oklab, color-mix(in oklab, #1d202d 86%, var(--accent-sky-dark)) 62%, transparent);
+  --border-subtle-light: color-mix(in oklab, var(--accent-sky-light) 16%, rgba(15, 23, 42, 0.11));
+  --border-subtle-dark: color-mix(in oklab, var(--accent-sky-dark) 18%, rgba(255, 255, 255, 0.13));
 }
 
 /* Settings: High-Clarity Contrast Surface Preset */
@@ -164,6 +310,10 @@
   --bg-canvas-dark: #050507;
   --bg-surface-light: #ffffff;
   --bg-surface-dark: #0e0e12;
+  --bg-elevated-light: #f4f4f6;
+  --bg-elevated-dark: #18181f;
+  --bg-inset-light: #ededf0;
+  --bg-inset-dark: #101016;
   --border-subtle-light: #9ca3af;
   --border-subtle-dark: #4b4d5a;
   --border-strong-light: #52525b;
@@ -205,6 +355,8 @@
   --color-ink-secondary: var(--text-secondary);
   --color-ink-muted: var(--text-muted);
   --color-accent-sky: var(--accent-sky);
+  --color-accent-harmony: var(--accent-harmony);
+  --color-accent-contrast: var(--accent-contrast);
   --color-accent-emerald: var(--accent-emerald);
   --color-accent-amber: var(--accent-amber);
   --color-accent-rose: var(--accent-rose);
@@ -254,32 +406,72 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Subtle top ambient accent sheen on clean & glass styles */
+/* Smooth primary-tinted ambient wash (no circular/oval halo spots) */
 body {
-  background-image: radial-gradient(
-    ellipse 70% 280px at 50% -80px,
-    color-mix(in oklab, var(--accent-sky) 8%, transparent),
-    transparent 75%
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--accent-sky) 5%, transparent) 0%,
+    transparent 340px
   );
   background-repeat: no-repeat;
 }
 
 :root[data-surface="glass"] body {
-  background-image:
-    radial-gradient(
-      ellipse 60% 340px at 18% -60px,
-      color-mix(in oklab, var(--accent-sky) 15%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(
-      ellipse 55% 320px at 84% 40px,
-      color-mix(in oklab, var(--accent-violet) 11%, transparent),
-      transparent 72%
-    );
+  background-image: var(--glass-mesh);
+  background-attachment: fixed;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 :root[data-surface="sharp"] body {
   background-image: none;
+}
+
+/* Strip native macOS/Safari oval pill searchfield styling on every search input */
+input[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Primary-accent section icon badge */
+.pulse-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in oklab, var(--accent-sky) 28%, transparent);
+  background-color: color-mix(in oklab, var(--accent-sky) 12%, transparent);
+  color: var(--accent-sky);
+}
+
+/* Sticky TopBar surface */
+.pulse-header {
+  background-color: color-mix(in oklab, var(--bg-canvas) 84%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+:root[data-surface="glass"] .pulse-header {
+  background-color: var(--glass-header-bg);
+  background-image: var(--glass-sheen);
+  border-bottom-color: var(--glass-border);
+  box-shadow:
+    inset 0 -1px 0 color-mix(in oklab, var(--accent-sky) 12%, transparent),
+    0 8px 28px -12px rgba(15, 23, 42, 0.16);
+  -webkit-backdrop-filter: blur(28px) saturate(2);
+  backdrop-filter: blur(28px) saturate(2);
 }
 
 /* Unified elevated Pulse cards (adapts to Surface Style, Radius & Density settings) */
@@ -292,9 +484,94 @@ body {
     background-color 150ms ease;
 }
 
-:root[data-surface="glass"] .pulse-card {
-  background-color: color-mix(in oklab, var(--bg-surface) 76%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
+/* Apple Liquid Glass refractive cards */
+:root[data-surface="glass"] .pulse-card:not([role="alert"]) {
+  background-color: var(--glass-card-bg);
+  background-image: var(--glass-sheen);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.9);
+  backdrop-filter: blur(24px) saturate(1.9);
+}
+
+:root[data-surface="glass"] .pulse-card[role="alert"] {
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow: var(--glass-shadow);
+}
+
+:root[data-surface="glass"] .pulse-card[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--accent-sky) 65%, var(--glass-border));
+}
+
+/* Native Quick Search <dialog> */
+dialog.pulse-dialog {
+  border-radius: var(--radius-card);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.34),
+    0 8px 20px -6px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-surface="glass"] dialog.pulse-dialog {
+  background-color: var(--glass-popover-bg);
+  background-image: var(--glass-sheen);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-popover-shadow);
+  -webkit-backdrop-filter: blur(30px) saturate(2);
+  backdrop-filter: blur(30px) saturate(2);
+}
+
+/* Frosted Liquid Glass popovers, select pickers & sticky table headers */
+:root[data-surface="glass"] [popover].pulse-popover {
+  background-color: var(--glass-popover-bg);
+  background-image: var(--glass-sheen);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-popover-shadow);
+  -webkit-backdrop-filter: blur(30px) saturate(2);
+  backdrop-filter: blur(30px) saturate(2);
+}
+
+:root[data-surface="glass"] .pulse-select {
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  backdrop-filter: blur(18px) saturate(1.7);
+}
+
+:root[data-surface="glass"] .pulse-select::picker(select) {
+  background-color: var(--glass-popover-bg);
+  background-image: var(--glass-sheen);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-popover-shadow);
+  -webkit-backdrop-filter: blur(30px) saturate(2);
+  backdrop-filter: blur(30px) saturate(2);
+}
+
+:root[data-surface="glass"] .ops-table thead {
+  background-color: var(--glass-thead-bg);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
+  backdrop-filter: blur(16px) saturate(1.7);
+}
+
+:root[data-surface="glass"] .ops-table--stackable tbody tr {
+  background-color: var(--glass-card-bg);
+  border-color: var(--glass-border);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-surface="glass"] .pulse-header,
+  :root[data-surface="glass"] .pulse-card:not([role="alert"]),
+  :root[data-surface="glass"] dialog.pulse-dialog,
+  :root[data-surface="glass"] [popover].pulse-popover,
+  :root[data-surface="glass"] .pulse-select::picker(select),
+  :root[data-surface="glass"] .ops-table thead {
+    background-color: var(--bg-surface);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 :root[data-density="compact"] .pulse-main {
@@ -381,8 +658,9 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(9, 9, 11, 0.55);
-  backdrop-filter: blur(4px);
+  background-color: rgba(9, 9, 14, 0.48);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
 /* Viewport-aware native popover panels (Settings, Node Switcher, Date Range Picker) */
@@ -674,13 +952,15 @@ dialog::backdrop {
   background-color: var(--bg-hover);
 }
 
-/* Active section indicator in TopBar navigation (not color-only: pill + bottom accent) */
+/* Active section indicator in TopBar navigation (primary-tinted pill + bottom accent) */
 .scrollspy-nav a[aria-current="true"],
 .scrollspy-nav a[aria-current="page"] {
-  background-color: var(--bg-elevated);
-  color: var(--text-primary);
+  background-color: color-mix(in oklab, var(--accent-sky) 13%, var(--bg-surface));
+  color: var(--accent-sky);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--border-subtle), inset 0 -2px 0 0 var(--accent-sky);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-sky) 32%, transparent),
+    inset 0 -2px 0 0 var(--accent-sky);
 }
 
 .tabular-nums {
@@ -979,6 +1259,7 @@ dialog::backdrop {
   }
 
   .pulse-card,
+  dialog.pulse-dialog,
   [popover].pulse-popover {
     border: 1px solid CanvasText;
   }

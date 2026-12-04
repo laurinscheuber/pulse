@@ -182,7 +182,7 @@ export function TopBar({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/85 pt-[env(safe-area-inset-top,0px)] shadow-xs backdrop-blur-md">
+    <header className="pulse-header sticky top-0 z-30 border-b border-subtle pt-[env(safe-area-inset-top,0px)]">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-0 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-6 md:min-h-13 md:flex-nowrap">
         {/* Left: Brand + Node Switcher */}
         <div className="flex min-h-12 items-center gap-2.5 sm:gap-3">
@@ -221,7 +221,7 @@ export function TopBar({
                     manualPickLockUntilRef.current = Date.now() + 900;
                     setActiveSection(item.id);
                   }}
-                  className="inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-center text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated/80 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky md:min-h-0 md:px-3"
+                  className="inline-flex min-h-9 items-center justify-center rounded-[var(--radius-control)] px-2 py-1.5 text-center text-xs font-medium text-ink-secondary transition-colors hover:bg-elevated/80 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky md:min-h-0 md:px-3"
                 >
                   {item.label}
                 </a>
@@ -232,9 +232,9 @@ export function TopBar({
                 key={item.id}
                 href={item.href}
                 aria-current={isSeoPageActive ? 'page' : undefined}
-                className={`inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky md:min-h-0 md:px-3 ${
+                className={`inline-flex min-h-9 items-center justify-center rounded-[var(--radius-control)] px-2 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky md:min-h-0 md:px-3 ${
                   isSeoPageActive
-                    ? 'bg-elevated font-semibold text-ink ring-1 ring-subtle'
+                    ? 'bg-accent-sky/12 font-semibold text-accent-sky ring-1 ring-accent-sky/30'
                     : 'text-ink-secondary hover:bg-elevated/80 hover:text-ink'
                 }`}
               >
@@ -274,7 +274,7 @@ export function TopBar({
             disabled={syncing}
             aria-label={syncing ? 'Syncing data sources' : 'Sync now'}
             title={`Sync now · Last synced ${formatRelativeTime(lastSyncAt)}`}
-            className="topbar-icon-btn inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60 sm:p-1.5"
+            className="topbar-icon-btn inline-flex items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-accent-sky/60 hover:text-accent-sky focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-60 sm:p-1.5"
           >
             <RefreshCw
               className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${syncing ? 'animate-spin text-accent-sky' : ''}`}
@@ -290,7 +290,7 @@ export function TopBar({
             disabled={signingOut}
             aria-label="Sign out"
             title="Sign out"
-            className="topbar-icon-btn inline-flex items-center justify-center rounded-md border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50 sm:p-1.5"
+            className="topbar-icon-btn inline-flex items-center justify-center rounded-[var(--radius-control)] border border-subtle bg-inset p-2 text-ink-secondary transition-colors hover:border-accent-sky/50 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky disabled:opacity-50 sm:p-1.5"
           >
             <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
           </button>

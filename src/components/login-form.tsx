@@ -84,7 +84,7 @@ export function LoginForm({ redirectTo, passwordConfigured }: LoginFormProps) {
         </label>
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-sky/80"
             aria-hidden="true"
           />
           <input
@@ -99,7 +99,7 @@ export function LoginForm({ redirectTo, passwordConfigured }: LoginFormProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter access password"
-            className="w-full rounded-lg border border-subtle bg-inset py-2.5 pl-9 pr-11 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none focus:ring-2 focus:ring-sky-500/25 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            className="w-full rounded-[var(--radius-control)] border border-subtle bg-inset py-2.5 pl-9 pr-11 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none focus:ring-2 focus:ring-accent-sky/25 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
           />
           <button
             type="button"
@@ -130,7 +130,7 @@ export function LoginForm({ redirectTo, passwordConfigured }: LoginFormProps) {
       <button
         type="submit"
         disabled={!passwordConfigured || submitting}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent-sky px-4 py-2.5 text-sm font-medium text-accent-contrast transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-50"
       >
         {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
         <span>{submitting ? 'Signing In…' : 'Sign In'}</span>

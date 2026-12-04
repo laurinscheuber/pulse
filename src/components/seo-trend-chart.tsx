@@ -39,8 +39,8 @@ const SERIES_META: Record<
 > = {
   clicks: {
     label: 'Clicks',
-    color: '#0ea5e9',
-    pillActive: 'border-sky-500/45 bg-sky-500/12 text-accent-sky',
+    color: 'var(--accent-sky)',
+    pillActive: 'border-accent-sky/45 bg-accent-sky/12 text-accent-sky',
   },
   impressions: {
     label: 'Impressions',
@@ -76,7 +76,7 @@ function CustomChartTooltip({ active, payload }: CustomTooltipProps) {
       </p>
       <dl className="grid grid-cols-2 gap-x-5 gap-y-1 font-mono tabular-nums">
         <dt className="flex items-center gap-1.5 text-ink-secondary">
-          <span className="h-2 w-2 rounded-full bg-sky-500" />
+          <span className="h-2 w-2 rounded-full bg-accent-sky" />
           Clicks
         </dt>
         <dd className="text-right font-medium text-ink">
@@ -202,8 +202,8 @@ export function SeoTrendChart({ data }: SeoTrendChartProps) {
           >
             <defs>
               <linearGradient id="clicksFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.28} />
-                <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="var(--accent-sky)" stopOpacity={0.28} />
+                <stop offset="95%" stopColor="var(--accent-sky)" stopOpacity={0.0} />
               </linearGradient>
               <linearGradient id="impressionsFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.2} />
@@ -273,7 +273,7 @@ export function SeoTrendChart({ data }: SeoTrendChartProps) {
                 yAxisId="left"
                 type="monotone"
                 dataKey="clicks"
-                stroke="#0ea5e9"
+                stroke="var(--accent-sky)"
                 strokeWidth={2}
                 fill="url(#clicksFill)"
                 isAnimationActive={false}

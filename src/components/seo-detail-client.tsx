@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Search,
   Tag,
+  X,
 } from 'lucide-react';
 import type {
   GscDailyMetricRow,
@@ -554,7 +555,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                     }}
                     className={`min-h-8 flex-1 rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:min-h-0 sm:flex-none ${
                       active
-                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
+                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -579,7 +580,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                     style={dateTriggerStyle}
                     className={`inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:min-h-0 ${
                       customRange || dateOpen
-                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
+                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                         : 'text-ink-muted hover:text-ink'
                     }`}
                   >
@@ -720,7 +721,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                       type="button"
                       disabled={!draftStart || !draftEnd || draftInvalid}
                       onClick={handleApplyCustomRange}
-                      className="rounded-md border border-sky-500/40 bg-sky-500/15 px-3 py-1 text-xs font-medium text-accent-sky transition-colors hover:bg-sky-500/25 focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-45"
+                      className="rounded-[var(--radius-control)] bg-accent-sky px-3 py-1 text-xs font-medium text-accent-contrast transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent-sky disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       Apply range
                     </button>
@@ -796,7 +797,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
               Search Performance ({activeDayCount} Days)
             </h2>
             {customRange && (
-              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-accent-sky">
+              <span className="rounded-full border border-accent-sky/35 bg-accent-sky/12 px-2 py-0.5 font-mono text-[10px] font-medium text-accent-sky">
                 Custom
               </span>
             )}
@@ -817,7 +818,9 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
         >
           <div className="flex flex-col gap-2 border-b border-subtle px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
             <div className="flex items-center gap-2">
-              <Tag className="h-4 w-4 text-accent-sky" aria-hidden="true" />
+              <span className="pulse-icon-badge" aria-hidden="true">
+                <Tag className="h-3.5 w-3.5" />
+              </span>
               <h2
                 id="keywords-heading"
                 className="text-sm font-semibold tracking-tight text-ink"
@@ -833,7 +836,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
 
             <div className="relative w-full sm:w-auto">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent-sky/75"
                 aria-hidden="true"
               />
               <input
@@ -843,8 +846,18 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
                 value={keywordFilter}
                 onChange={(e) => setKeywordFilter(e.target.value)}
                 placeholder="Filter queries…"
-                className="w-full rounded-md border border-subtle bg-inset py-1.5 pl-8 pr-2.5 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-52 sm:py-1 sm:text-xs"
+                className="w-full appearance-none rounded-[var(--radius-control)] border border-subtle bg-inset py-1.5 pl-8 pr-7 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-52 sm:py-1 sm:text-xs"
               />
+              {keywordFilter && (
+                <button
+                  type="button"
+                  onClick={() => setKeywordFilter('')}
+                  aria-label="Clear keyword filter"
+                  className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-ink-muted hover:bg-elevated hover:text-ink"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -865,10 +878,9 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
         >
           <div className="flex items-center justify-between border-b border-subtle px-4 py-3">
             <div className="flex items-center gap-2">
-              <FileText
-                className="h-4 w-4 text-accent-violet"
-                aria-hidden="true"
-              />
+              <span className="pulse-icon-badge" aria-hidden="true">
+                <FileText className="h-3.5 w-3.5" />
+              </span>
               <h2
                 id="pages-heading"
                 className="text-sm font-semibold tracking-tight text-ink"

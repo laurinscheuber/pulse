@@ -468,7 +468,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                       href={`/seo/${row.seoProperty.id}`}
                       title={`View SEO analytics for ${row.seoProperty.displayName}`}
                       aria-label={`SEO details for ${row.displayName}`}
-                      className="inline-flex min-h-6 shrink-0 items-center rounded px-1.5 font-mono text-[10px] text-accent-violet hover:bg-elevated"
+                      className="inline-flex min-h-6 shrink-0 items-center rounded px-1.5 font-mono text-[10px] text-accent-sky hover:bg-accent-sky/10"
                     >
                       SEO
                     </Link>
@@ -501,7 +501,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                   className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] ${
                     isPrimary
                       ? 'border-subtle bg-elevated text-ink-secondary'
-                      : 'border-sky-500/25 bg-sky-500/8 text-accent-sky'
+                      : 'border-accent-sky/30 bg-accent-sky/10 text-accent-sky'
                   }`}
                 >
                   <span
@@ -546,7 +546,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-secondary">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  row.activeOrigin.role === 'primary' ? 'bg-emerald-500' : 'bg-sky-500'
+                  row.activeOrigin.role === 'primary' ? 'bg-emerald-500' : 'bg-accent-sky'
                 }`}
                 aria-hidden="true"
               />
@@ -777,7 +777,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
             {row.cloudflareZone && (
               <span
                 title={`Cloudflare (${row.cloudflareZone.plan ?? 'Active'})`}
-                className="rounded border border-sky-500/30 bg-sky-500/10 px-1 py-0.2 font-mono text-[9px] font-medium text-accent-sky"
+                className="rounded border border-accent-sky/30 bg-accent-sky/10 px-1 py-0.2 font-mono text-[9px] font-medium text-accent-sky"
               >
                 CF
               </span>
@@ -1016,7 +1016,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
               values={row.sparklines[seoPeriod].map((pt) => pt.clicks)}
               color={
                 (row.summaries[seoPeriod].clicksDeltaPct ?? 0) >= 0
-                  ? '#0ea5e9'
+                  ? 'var(--accent-sky)'
                   : '#f43f5e'
               }
               width={68}
@@ -1213,9 +1213,9 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border ${
                         allUp
-                          ? 'border-emerald-500/25 bg-emerald-500/10 text-accent-emerald'
+                          ? 'border-accent-sky/30 bg-accent-sky/12 text-accent-sky'
                           : 'border-rose-500/30 bg-rose-500/10 text-accent-rose'
                       }`}
                     >
@@ -1269,7 +1269,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                 {isPrimary && snapshot.cloud.infomaniak.swissBackup && (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-subtle/60 pt-2 font-mono text-[10px] text-ink-muted">
                     <span className="inline-flex items-center gap-1.5 truncate">
-                      <HardDrive className="h-3 w-3 shrink-0 text-accent-emerald" aria-hidden="true" />
+                      <HardDrive className="h-3 w-3 shrink-0 text-accent-sky" aria-hidden="true" />
                       <span className="truncate">
                         Swiss Backup ({snapshot.cloud.infomaniak.swissBackup.name})
                       </span>
@@ -1322,7 +1322,9 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         <div className="pulse-card overflow-hidden border border-subtle bg-surface">
           <div className="flex flex-col gap-2.5 border-b border-subtle px-3.5 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
+              <span className="pulse-icon-badge" aria-hidden="true">
+                <Layers className="h-3.5 w-3.5" />
+              </span>
               <h2
                 id="fleet-heading"
                 className="text-sm font-semibold tracking-tight text-ink"
@@ -1359,7 +1361,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                       onClick={() => setFleetFilter(tab.id)}
                       className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 font-mono transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2 sm:py-0.5 ${
                         active
-                          ? 'bg-surface font-medium text-ink shadow-xs ring-1 ring-subtle'
+                          ? 'bg-surface font-medium text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                           : tab.alert
                             ? 'text-accent-rose hover:text-ink'
                             : 'text-ink-muted hover:text-ink'
@@ -1373,7 +1375,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
 
               <div className="relative w-full sm:w-auto">
                 <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted"
+                  className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent-sky/75"
                   aria-hidden="true"
                 />
                 <input
@@ -1382,8 +1384,18 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                   onChange={(e) => setFleetSearch(e.target.value)}
                   placeholder="Filter projects…"
                   aria-label="Filter projects by name or domain"
-                  className="w-full rounded-lg border border-subtle bg-inset py-1.5 pl-8 pr-2.5 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-44 sm:py-1 sm:pl-7 sm:text-xs"
+                  className="w-full appearance-none rounded-[var(--radius-control)] border border-subtle bg-inset py-1.5 pl-8 pr-7 text-base text-ink placeholder:text-ink-muted focus:border-accent-sky focus:outline-none sm:w-44 sm:py-1 sm:pl-7 sm:text-xs"
                 />
+                {fleetSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setFleetSearch('')}
+                    aria-label="Clear project filter"
+                    className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-ink-muted hover:bg-elevated hover:text-ink"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1463,7 +1475,9 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
+            <span className="pulse-icon-badge" aria-hidden="true">
+              <Activity className="h-3.5 w-3.5" />
+            </span>
             <h2
               id="uptime-heading"
               className="text-sm font-semibold tracking-tight text-ink"
@@ -1510,7 +1524,9 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Cloud className="h-4 w-4 text-accent-sky" aria-hidden="true" />
+              <span className="pulse-icon-badge" aria-hidden="true">
+                <Cloud className="h-3.5 w-3.5" />
+              </span>
               <h2
                 id="domains-heading"
                 className="text-sm font-semibold tracking-tight text-ink"
@@ -1573,7 +1589,9 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <div className="flex items-center gap-2">
-              <Search className="h-4 w-4 text-accent-sky" aria-hidden="true" />
+              <span className="pulse-icon-badge" aria-hidden="true">
+                <Search className="h-3.5 w-3.5" />
+              </span>
               <h2
                 id="seo-heading"
                 className="text-sm font-semibold tracking-tight text-ink"
@@ -1610,7 +1628,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                 onClick={() => saveSeoPeriod(days)}
                 className={`min-h-8 rounded-md px-2.5 py-1 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:min-h-0 ${
                   seoPeriod === days
-                    ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
+                    ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-accent-sky/35'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -1636,7 +1654,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         <details className="pulse-card group border border-subtle bg-surface">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
             <span className="inline-flex items-center gap-2">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              <Clock className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
               <span className="font-medium text-ink-secondary">
                 Incident History
               </span>
@@ -1697,7 +1715,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         <details className="pulse-card group border border-subtle bg-surface">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
             <span className="inline-flex items-center gap-2">
-              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+              <Terminal className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
               <span className="font-medium text-ink-secondary">
                 Sync &amp; Activity Log
               </span>

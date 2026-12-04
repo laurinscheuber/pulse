@@ -144,10 +144,10 @@ export function NodeSwitcher({
           icon: Server,
           heroLabel: 'Direct Standby · Mac mini',
           compactLabel: 'Mac mini · Direct',
-          dotClass: 'bg-sky-500',
-          heroClass: 'border-sky-500/35 bg-sky-500/10 text-accent-sky',
+          dotClass: 'bg-accent-sky',
+          heroClass: 'border-accent-sky/35 bg-accent-sky/12 text-accent-sky',
           compactClass:
-            'border-sky-500/35 bg-sky-500/10 text-accent-sky hover:border-sky-500/60',
+            'border-accent-sky/35 bg-accent-sky/12 text-accent-sky hover:border-accent-sky/60',
           description:
             'You are viewing the Mac mini standby directly while Cloud VPS is healthy.',
         };
@@ -237,7 +237,7 @@ export function NodeSwitcher({
               type="button"
               onClick={() => void refreshStatus()}
               disabled={checking}
-              className="inline-flex items-center gap-1 rounded-md border border-subtle bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-secondary transition-colors hover:border-strong hover:text-ink disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md border border-subtle bg-inset px-2 py-0.5 font-mono text-[10px] text-ink-secondary transition-colors hover:border-accent-sky/50 hover:text-accent-sky disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-2.5 w-2.5 ${checking ? 'animate-spin' : ''}`}
