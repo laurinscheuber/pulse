@@ -106,60 +106,90 @@ export function NodeSwitcher({
       case 'normal':
         return {
           icon: ShieldCheck,
-          heroLabel: 'Normal Mode · VPS Primary',
-          compactLabel: 'Normal · VPS',
+          nodeLabel: 'Cloud VPS',
+          roleTag: 'Primary',
+          heroSubtitle: 'Primary · Active',
           dotClass: 'bg-emerald-500',
-          heroClass: 'border-emerald-500/30 bg-emerald-500/10 text-accent-emerald',
+          ping: true,
+          heroIconClass: 'border-emerald-500/30 bg-emerald-500/12 text-accent-emerald',
+          heroClass:
+            'border-subtle bg-inset/75 text-ink hover:border-accent-sky/50 hover:bg-surface/85',
           compactClass:
-            'border-subtle bg-surface text-ink-secondary hover:border-strong hover:text-ink',
+            'border-subtle bg-inset text-ink hover:border-accent-sky/50 hover:bg-surface/80',
+          roleTagClass:
+            'bg-surface/85 text-ink-muted ring-1 ring-subtle/75',
           description:
             'Cloudflare routes traffic to Cloud VPS. Switch directly to Mac mini anytime to inspect or test standby.',
         };
       case 'failover_active':
         return {
           icon: Zap,
-          heroLabel: 'FAILOVER ACTIVE · Mac mini',
-          compactLabel: 'Failover · Mac mini',
-          dotClass: 'bg-amber-500 animate-pulse',
-          heroClass: 'border-amber-500/45 bg-amber-500/15 text-accent-amber',
+          nodeLabel: 'Mac mini',
+          roleTag: 'Failover',
+          heroSubtitle: 'Failover Active',
+          dotClass: 'bg-amber-500',
+          ping: true,
+          heroIconClass: 'border-amber-500/40 bg-amber-500/15 text-accent-amber',
+          heroClass:
+            'border-amber-500/45 bg-amber-500/12 text-ink hover:border-amber-500/70',
           compactClass:
-            'border-amber-500/45 bg-amber-500/12 text-accent-amber hover:border-amber-500/70',
+            'border-amber-500/45 bg-amber-500/12 text-ink hover:border-amber-500/70',
+          roleTagClass:
+            'bg-amber-500/18 text-accent-amber ring-1 ring-amber-500/35',
           description:
             'Primary Cloud VPS is unreachable — Mac mini is actively serving Pulse.',
         };
       case 'degraded_standby':
         return {
           icon: ShieldAlert,
-          heroLabel: 'Primary VPS · Standby Offline',
-          compactLabel: 'VPS · Standby Off',
+          nodeLabel: 'Cloud VPS',
+          roleTag: 'Standby Off',
+          heroSubtitle: 'Primary · Standby Offline',
           dotClass: 'bg-amber-500',
-          heroClass: 'border-amber-500/35 bg-amber-500/10 text-accent-amber',
+          ping: false,
+          heroIconClass: 'border-amber-500/35 bg-amber-500/12 text-accent-amber',
+          heroClass:
+            'border-amber-500/35 bg-amber-500/10 text-ink hover:border-amber-500/60',
           compactClass:
-            'border-amber-500/35 bg-amber-500/10 text-accent-amber hover:border-amber-500/60',
+            'border-amber-500/35 bg-amber-500/10 text-ink hover:border-amber-500/60',
+          roleTagClass:
+            'bg-amber-500/15 text-accent-amber ring-1 ring-amber-500/30',
           description:
             'Primary VPS is healthy, but Mac mini failover did not respond to health checks.',
         };
       case 'failover_standby_direct':
         return {
           icon: Server,
-          heroLabel: 'Direct Standby · Mac mini',
-          compactLabel: 'Mac mini · Direct',
+          nodeLabel: 'Mac mini',
+          roleTag: 'Standby',
+          heroSubtitle: 'Direct Standby View',
           dotClass: 'bg-accent-sky',
-          heroClass: 'border-accent-sky/35 bg-accent-sky/12 text-accent-sky',
+          ping: false,
+          heroIconClass: 'border-accent-sky/35 bg-accent-sky/12 text-accent-sky',
+          heroClass:
+            'border-accent-sky/35 bg-accent-sky/10 text-ink hover:border-accent-sky/60',
           compactClass:
-            'border-accent-sky/35 bg-accent-sky/12 text-accent-sky hover:border-accent-sky/60',
+            'border-accent-sky/35 bg-accent-sky/10 text-ink hover:border-accent-sky/60',
+          roleTagClass:
+            'bg-accent-sky/15 text-accent-sky ring-1 ring-accent-sky/30',
           description:
             'You are viewing the Mac mini standby directly while Cloud VPS is healthy.',
         };
       default:
         return {
           icon: CheckCircle2,
-          heroLabel: `Standalone · ${failover?.currentNode ?? nodeName}`,
-          compactLabel: failover?.currentNode ?? nodeName,
+          nodeLabel: failover?.currentNode ?? nodeName,
+          roleTag: 'Node',
+          heroSubtitle: 'Standalone Node',
           dotClass: 'bg-emerald-500',
-          heroClass: 'border-subtle bg-elevated text-ink-secondary',
+          ping: false,
+          heroIconClass: 'border-subtle bg-elevated text-accent-sky',
+          heroClass:
+            'border-subtle bg-inset/75 text-ink hover:border-accent-sky/50 hover:bg-surface/85',
           compactClass:
-            'border-subtle bg-surface text-ink-secondary hover:border-strong hover:text-ink',
+            'border-subtle bg-inset text-ink hover:border-accent-sky/50 hover:bg-surface/80',
+          roleTagClass:
+            'bg-surface/85 text-ink-muted ring-1 ring-subtle/75',
           description: 'Single-node mode. Configure peer health URLs to monitor failover.',
         };
     }
@@ -180,19 +210,33 @@ export function NodeSwitcher({
           aria-controls={panelId}
           title="Switch Pulse node or inspect failover status"
           style={triggerStyle}
-          className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:inline-flex ${modeDisplay.compactClass} ${
-            open ? 'border-accent-sky/60' : ''
+          className={`hidden h-8 items-center gap-2 rounded-[var(--radius-control)] border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky sm:inline-flex ${
+            open
+              ? 'border-accent-sky/50 bg-accent-sky/12 text-ink shadow-xs'
+              : modeDisplay.compactClass
           }`}
         >
+          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+            {modeDisplay.ping && (
+              <span
+                className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-50 ${modeDisplay.dotClass}`}
+              />
+            )}
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${modeDisplay.dotClass}`}
+            />
+          </span>
+          <span className="font-medium tracking-tight text-ink">
+            {modeDisplay.nodeLabel}
+          </span>
           <span
-            className={`h-1.5 w-1.5 rounded-full ${modeDisplay.dotClass}`}
-            aria-hidden="true"
-          />
-          <Server className="h-3 w-3 opacity-70" aria-hidden="true" />
-          <span>{modeDisplay.compactLabel}</span>
+            className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase leading-none tracking-wide ${modeDisplay.roleTagClass}`}
+          >
+            {modeDisplay.roleTag}
+          </span>
           <ChevronDown
-            className={`h-3 w-3 opacity-60 transition-transform duration-200 ${
-              open ? 'rotate-180' : ''
+            className={`h-3 w-3 text-ink-muted transition-transform duration-200 ${
+              open ? 'rotate-180 text-accent-sky' : ''
             }`}
             aria-hidden="true"
           />
@@ -206,13 +250,33 @@ export function NodeSwitcher({
           aria-controls={panelId}
           title="Switch Pulse node or inspect failover status"
           style={triggerStyle}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent-sky ${modeDisplay.heroClass}`}
+          className={`inline-flex items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-sky ${
+            open
+              ? 'border-accent-sky/55 bg-accent-sky/12 shadow-xs'
+              : modeDisplay.heroClass
+          }`}
         >
-          <ModeIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{modeDisplay.heroLabel}</span>
+          <span
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${modeDisplay.heroIconClass}`}
+            aria-hidden="true"
+          >
+            <ModeIcon className="h-3.5 w-3.5" />
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${modeDisplay.dotClass}`}
+                aria-hidden="true"
+              />
+              <span>{modeDisplay.nodeLabel}</span>
+            </span>
+            <span className="block font-mono text-[10px] text-ink-muted">
+              {modeDisplay.heroSubtitle}
+            </span>
+          </span>
           <ChevronDown
-            className={`h-3 w-3 opacity-75 transition-transform duration-200 ${
-              open ? 'rotate-180' : ''
+            className={`ml-0.5 h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform duration-200 ${
+              open ? 'rotate-180 text-accent-sky' : ''
             }`}
             aria-hidden="true"
           />

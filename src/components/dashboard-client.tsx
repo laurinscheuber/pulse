@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -1173,7 +1173,8 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         id="fleet"
         tabIndex={-1}
         aria-labelledby="fleet-heading"
-        className="scroll-mt-28 space-y-3 focus:outline-none md:scroll-mt-18"
+        style={{ '--enter-delay': '60ms' } as CSSProperties}
+        className="pulse-enter scroll-mt-28 space-y-3 focus:outline-none md:scroll-mt-18"
       >
         {/* Compact Server Topology Cards (Click to filter Fleet by server) */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1471,7 +1472,8 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         id="uptime"
         tabIndex={-1}
         aria-labelledby="uptime-heading"
-        className="pulse-card scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
+        style={{ '--enter-delay': '110ms' } as CSSProperties}
+        className="pulse-card pulse-enter scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex items-center gap-2">
@@ -1520,7 +1522,8 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
           id="domains"
           tabIndex={-1}
           aria-labelledby="domains-heading"
-          className="pulse-card scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
+          style={{ '--enter-delay': '160ms' } as CSSProperties}
+          className="pulse-card pulse-enter scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
             <div className="flex items-center gap-2">
@@ -1584,7 +1587,8 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         id="seo"
         tabIndex={-1}
         aria-labelledby="seo-heading"
-        className="pulse-card scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
+        style={{ '--enter-delay': '210ms' } as CSSProperties}
+        className="pulse-card pulse-enter scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

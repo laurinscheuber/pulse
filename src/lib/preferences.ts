@@ -19,6 +19,8 @@ export const ACCENT_STORAGE_KEY = 'pulse:accent';
 export const SURFACE_STORAGE_KEY = 'pulse:surface';
 export const DENSITY_STORAGE_KEY = 'pulse:density';
 export const RADIUS_STORAGE_KEY = 'pulse:radius';
+export const BG_TINT_STORAGE_KEY = 'pulse:bg-tint';
+export const DEFAULT_BG_TINT = 30;
 export const SEO_PERIOD_STORAGE_KEY = 'pulse:seo-period';
 export const CRITICAL_OVERRIDES_STORAGE_KEY = 'pulse:critical-overrides';
 export const PREFS_CHANGE_EVENT = 'pulse:prefs-changed';
@@ -219,6 +221,42 @@ export function applyRadiusPreference(pref: RadiusPreference): void {
   window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
 }
 
+export function readStoredBgTint(): number {
+  if (typeof window === 'undefined') return DEFAULT_BG_TINT;
+  try {
+    const raw = localStorage.getItem(BG_TINT_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.min(100, Math.max(0, Math.round(parsed)));
+      }
+    }
+  } catch {
+    // Ignore
+  }
+  return DEFAULT_BG_TINT;
+}
+
+export function applyBgTintPreference(value: number): void {
+  if (typeof document === 'undefined') return;
+  const clamped = Math.min(100, Math.max(0, Math.round(value)));
+  if (clamped === DEFAULT_BG_TINT) {
+    document.documentElement.style.removeProperty('--bg-tint');
+  } else {
+    document.documentElement.style.setProperty('--bg-tint', String(clamped));
+  }
+  try {
+    if (clamped === DEFAULT_BG_TINT) {
+      localStorage.removeItem(BG_TINT_STORAGE_KEY);
+    } else {
+      localStorage.setItem(BG_TINT_STORAGE_KEY, String(clamped));
+    }
+  } catch {
+    // Ignore
+  }
+  window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
 export function syncDesignPrefsToDom(): void {
   if (typeof document === 'undefined') return;
   const theme = readStoredTheme();
@@ -246,11 +284,16 @@ export function syncDesignPrefsToDom(): void {
   const radius = readStoredRadius();
   if (radius === 'rounded') root.removeAttribute('data-radius');
   else root.setAttribute('data-radius', radius);
+
+  const bgTint = readStoredBgTint();
+  if (bgTint === DEFAULT_BG_TINT) root.style.removeProperty('--bg-tint');
+  else root.style.setProperty('--bg-tint', String(bgTint));
 }
 
 export function resetDesignPreferences(): void {
   applyThemePreference('system');
   applyAccentPreference('sky');
+  applyBgTintPreference(DEFAULT_BG_TINT);
   applySurfacePreference('clean');
   applyDensityPreference('comfortable');
   applyRadiusPreference('rounded');

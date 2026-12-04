@@ -194,6 +194,11 @@ export function TopBar({
             <span className="text-sm font-semibold tracking-tight">Pulse</span>
           </Link>
 
+          <span
+            className="hidden h-4 w-px bg-subtle/80 sm:block"
+            aria-hidden="true"
+          />
+
           <NodeSwitcher
             failover={failover}
             nodeName={nodeName}

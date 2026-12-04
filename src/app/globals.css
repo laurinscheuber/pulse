@@ -48,24 +48,27 @@
   --scrollbar-thumb-light: #bfc5d0;
   --scrollbar-thumb-dark: #3d404d;
 
-  /* Subtle primary-accent-tinted neutral surfaces & borders (progressive enhancement) */
+  /* Background primary-color tint intensity (0 = pure neutral, 30 = subtle default, 100 = vivid) */
+  --bg-tint: 30;
+
+  /* Subtle primary-accent-tinted neutral surfaces & borders driven by --bg-tint */
   @supports (color: color-mix(in oklab, white, black)) {
-    --bg-canvas-light: color-mix(in oklab, var(--accent-sky-light) 5.5%, #f7f8fa);
-    --bg-canvas-dark: color-mix(in oklab, var(--accent-sky-dark) 6%, #08090d);
-    --bg-surface-light: color-mix(in oklab, var(--accent-sky-light) 1.2%, #ffffff);
-    --bg-surface-dark: color-mix(in oklab, var(--accent-sky-dark) 3.5%, #111218);
-    --bg-elevated-light: color-mix(in oklab, var(--accent-sky-light) 4.2%, #fafbfd);
-    --bg-elevated-dark: color-mix(in oklab, var(--accent-sky-dark) 6.5%, #171922);
-    --bg-inset-light: color-mix(in oklab, var(--accent-sky-light) 7.5%, #f0f2f6);
-    --bg-inset-dark: color-mix(in oklab, var(--accent-sky-dark) 5%, #0c0d13);
+    --bg-canvas-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.22%), #f7f8fa);
+    --bg-canvas-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.22%), #08090d);
+    --bg-surface-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.05%), #ffffff);
+    --bg-surface-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.12%), #111218);
+    --bg-elevated-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.15%), #fafbfd);
+    --bg-elevated-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.2%), #171922);
+    --bg-inset-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.24%), #f0f2f6);
+    --bg-inset-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.17%), #0c0d13);
     --bg-hover-light: color-mix(in oklab, var(--accent-sky-light) 7%, transparent);
     --bg-hover-dark: color-mix(in oklab, var(--accent-sky-dark) 9%, transparent);
-    --border-subtle-light: color-mix(in oklab, var(--accent-sky-light) 13%, #e2e5ec);
-    --border-subtle-dark: color-mix(in oklab, var(--accent-sky-dark) 15%, #242630);
-    --border-strong-light: color-mix(in oklab, var(--accent-sky-light) 24%, #cbd0dc);
-    --border-strong-dark: color-mix(in oklab, var(--accent-sky-dark) 26%, #3b3e4c);
-    --scrollbar-thumb-light: color-mix(in oklab, var(--accent-sky-light) 22%, #bfc5d0);
-    --scrollbar-thumb-dark: color-mix(in oklab, var(--accent-sky-dark) 24%, #3d404d);
+    --border-subtle-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.42%), #e2e5ec);
+    --border-subtle-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.45%), #242630);
+    --border-strong-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.65%), #cbd0dc);
+    --border-strong-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.65%), #3b3e4c);
+    --scrollbar-thumb-light: color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.5%), #bfc5d0);
+    --scrollbar-thumb-dark: color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.55%), #3d404d);
   }
 
   /* Design tokens driven by Settings (Radius, Surface Depth, Density) */
@@ -156,17 +159,17 @@
   --glass-popover-shadow: var(--glass-popover-shadow-light);
 
   --glass-mesh-light:
-    radial-gradient(64% 48% at 10% 6%, color-mix(in oklab, var(--accent-sky-light) 26%, transparent), transparent 62%),
-    radial-gradient(58% 46% at 88% 12%, color-mix(in oklab, var(--accent-harmony-light) 22%, transparent), transparent 60%),
-    radial-gradient(60% 52% at 20% 66%, color-mix(in oklab, var(--accent-harmony-light) 15%, transparent), transparent 62%),
-    radial-gradient(56% 48% at 84% 84%, color-mix(in oklab, var(--accent-sky-light) 21%, transparent), transparent 60%),
-    linear-gradient(145deg, color-mix(in oklab, var(--accent-sky-light) 8%, #f4f6fa), color-mix(in oklab, var(--accent-harmony-light) 7%, #edf1f7));
+    radial-gradient(64% 48% at 10% 6%, color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.78%), transparent), transparent 62%),
+    radial-gradient(58% 46% at 88% 12%, color-mix(in oklab, var(--accent-harmony-light) calc(var(--bg-tint, 30) * 0.66%), transparent), transparent 60%),
+    radial-gradient(60% 52% at 20% 66%, color-mix(in oklab, var(--accent-harmony-light) calc(var(--bg-tint, 30) * 0.48%), transparent), transparent 62%),
+    radial-gradient(56% 48% at 84% 84%, color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.62%), transparent), transparent 60%),
+    linear-gradient(145deg, color-mix(in oklab, var(--accent-sky-light) calc(var(--bg-tint, 30) * 0.25%), #f4f6fa), color-mix(in oklab, var(--accent-harmony-light) calc(var(--bg-tint, 30) * 0.22%), #edf1f7));
   --glass-mesh-dark:
-    radial-gradient(60% 48% at 12% 8%, color-mix(in oklab, var(--accent-sky-dark) 24%, transparent), transparent 60%),
-    radial-gradient(54% 44% at 86% 14%, color-mix(in oklab, var(--accent-harmony-dark) 19%, transparent), transparent 58%),
-    radial-gradient(58% 50% at 22% 68%, color-mix(in oklab, var(--accent-harmony-dark) 13%, transparent), transparent 62%),
-    radial-gradient(54% 46% at 82% 86%, color-mix(in oklab, var(--accent-sky-dark) 19%, transparent), transparent 60%),
-    linear-gradient(155deg, color-mix(in oklab, var(--accent-sky-dark) 7%, #06070c), color-mix(in oklab, var(--accent-harmony-dark) 5%, #080910));
+    radial-gradient(60% 48% at 12% 8%, color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.72%), transparent), transparent 60%),
+    radial-gradient(54% 44% at 86% 14%, color-mix(in oklab, var(--accent-harmony-dark) calc(var(--bg-tint, 30) * 0.58%), transparent), transparent 58%),
+    radial-gradient(58% 50% at 22% 68%, color-mix(in oklab, var(--accent-harmony-dark) calc(var(--bg-tint, 30) * 0.42%), transparent), transparent 62%),
+    radial-gradient(54% 46% at 82% 86%, color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.58%), transparent), transparent 60%),
+    linear-gradient(155deg, color-mix(in oklab, var(--accent-sky-dark) calc(var(--bg-tint, 30) * 0.22%), #06070c), color-mix(in oklab, var(--accent-harmony-dark) calc(var(--bg-tint, 30) * 0.16%), #080910));
   --glass-mesh: var(--glass-mesh-light);
 
   /* Default (light) fallback before media query / light-dark() */
@@ -431,12 +434,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Smooth primary-tinted ambient wash (no circular/oval halo spots) */
+/* Smooth primary-tinted ambient wash driven by --bg-tint (no circular/oval halo spots) */
 body {
   background-image: linear-gradient(
     180deg,
-    color-mix(in oklab, var(--accent-sky) 5%, transparent) 0%,
-    transparent 340px
+    color-mix(in oklab, var(--accent-sky) calc(var(--bg-tint, 30) * 0.24%), transparent) 0%,
+    transparent 360px
   );
   background-repeat: no-repeat;
 }
@@ -552,6 +555,157 @@ input[type="search"]::-webkit-search-results-decoration {
 .pulse-scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* Brand-consistent native <input type="range"> slider (Modern Web Guidance) */
+.pulse-range {
+  --slider-track-size: 0.375rem;
+  --slider-thumb-size: 1rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: color-mix(in oklab, var(--border-strong) 80%, transparent);
+  --slider-fill-color: var(--accent-sky);
+  --slider-thumb-color: var(--bg-surface);
+  --slider-direction: to right;
+  --slider-progress: calc(var(--control-value, 30) * 1%);
+
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 100%;
+  block-size: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pulse-range:dir(rtl) {
+  --slider-direction: to left;
+}
+
+.pulse-range:focus-visible {
+  outline: 2px solid var(--accent-sky);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+.pulse-range::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+.pulse-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  border: 2px solid var(--slider-fill-color);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.pulse-range:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--accent-sky) 35%, rgba(15, 23, 42, 0.2));
+}
+
+.pulse-range::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+.pulse-range::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+.pulse-range::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid var(--slider-fill-color);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.pulse-range:hover::-moz-range-thumb {
+  transform: scale(1.1);
+}
+
+@media (pointer: coarse) {
+  .pulse-range {
+    block-size: 2.25rem;
+    --slider-thumb-size: 1.2rem;
+  }
+}
+
+/* Smooth page-start choreography & Health Score gauge entrance */
+@keyframes pulse-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-score-spring {
+  from {
+    transform: scale(0.88);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse-halo-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  55% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.38;
+    transform: scale(1);
+  }
+}
+
+.pulse-enter {
+  animation: pulse-fade-up 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+.pulse-score-gauge {
+  --spring-soft: linear(
+    0, 0.014 1.6%, 0.056 3.3%, 0.21 7%, 0.62 15%, 0.87 22%, 1.01 30%,
+    1.045 37%, 1.032 46%, 1.004 59%, 0.996 72%, 1.001 86%, 1
+  );
+  animation: pulse-score-spring 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-timing-function: var(--spring-soft);
+}
+
+.pulse-score-halo {
+  animation: pulse-halo-bloom 1050ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Native Quick Search <dialog> */
@@ -1323,6 +1477,7 @@ dialog::backdrop {
   .pulse-select::picker(select),
   .pulse-select::picker-icon,
   [popover].pulse-popover {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import {
   Bell,
   Check,
@@ -20,15 +20,19 @@ import type { SeoPeriodDays } from '@/lib/queries';
 import {
   ACCENT_STORAGE_KEY,
   applyAccentPreference,
+  applyBgTintPreference,
   applyDensityPreference,
   applyRadiusPreference,
   applySurfacePreference,
   applyThemePreference,
+  BG_TINT_STORAGE_KEY,
   COLOR_SCHEME_STORAGE_KEY,
+  DEFAULT_BG_TINT,
   DENSITY_STORAGE_KEY,
   PREFS_CHANGE_EVENT,
   RADIUS_STORAGE_KEY,
   readStoredAccent,
+  readStoredBgTint,
   readStoredDensity,
   readStoredRadius,
   readStoredSeoPeriod,
@@ -112,6 +116,7 @@ const RADIUS_OPTIONS: ReadonlyArray<{
 ];
 
 export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
+  const tintSliderId = useId();
   const {
     panelId,
     open,
@@ -137,6 +142,11 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
     subscribePrefs,
     readStoredAccent,
     () => 'sky'
+  );
+  const bgTint = useSyncExternalStore<number>(
+    subscribePrefs,
+    readStoredBgTint,
+    () => DEFAULT_BG_TINT
   );
   const surface = useSyncExternalStore<SurfacePreference>(
     subscribePrefs,
@@ -170,6 +180,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
       null,
       COLOR_SCHEME_STORAGE_KEY,
       ACCENT_STORAGE_KEY,
+      BG_TINT_STORAGE_KEY,
       SURFACE_STORAGE_KEY,
       DENSITY_STORAGE_KEY,
       RADIUS_STORAGE_KEY,
@@ -186,6 +197,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
   const hasCustomDesign =
     theme !== 'system' ||
     accent !== 'sky' ||
+    bgTint !== DEFAULT_BG_TINT ||
     surface !== 'clean' ||
     density !== 'comfortable' ||
     radius !== 'rounded';
@@ -368,6 +380,45 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Background Tint Strength Slider */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={tintSliderId}
+                className="text-[11px] font-medium text-ink-secondary"
+              >
+                Background Tint
+              </label>
+              <span className="font-mono text-[10px] tabular-nums text-ink-muted">
+                {surface === 'sharp'
+                  ? 'Off in Contrast'
+                  : bgTint === 0
+                    ? '0% · Neutral'
+                    : `${bgTint}%`}
+              </span>
+            </div>
+            <input
+              id={tintSliderId}
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={bgTint}
+              disabled={surface === 'sharp'}
+              aria-valuetext={
+                bgTint === 0 ? '0 percent, neutral' : `${bgTint} percent`
+              }
+              onChange={(e) => applyBgTintPreference(Number(e.target.value))}
+              style={{ '--control-value': bgTint } as CSSProperties}
+              className="pulse-range disabled:cursor-not-allowed disabled:opacity-40"
+            />
+            <div className="flex justify-between font-mono text-[9px] text-ink-muted/80">
+              <span>Neutral</span>
+              <span>Subtle</span>
+              <span>Vivid</span>
             </div>
           </div>
 
