@@ -37,7 +37,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
         <section
           aria-label="Sign in"
-          className="rounded-xl border border-subtle bg-surface p-5 shadow-lg shadow-black/10"
+          className="pulse-card border border-subtle bg-surface p-5 shadow-lg shadow-black/10"
         >
           <LoginForm
             redirectTo={redirectTo}

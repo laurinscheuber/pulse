@@ -451,7 +451,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
   );
 
   return (
-    <main className="mx-auto max-w-[1440px] space-y-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-4 sm:space-y-6 sm:px-6 sm:py-6">
+    <main className="pulse-main mx-auto flex max-w-[1440px] flex-col gap-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-4 sm:gap-6 sm:px-6 sm:py-6">
       {/* Header & Controls */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1">
@@ -737,7 +737,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
         aria-label={`${activeDayCount}-day performance summary`}
         className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4"
       >
-        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
+        <div className="pulse-card pulse-card-pad border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">
             Clicks ({activeRangeLabel})
           </p>
@@ -749,7 +749,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
+        <div className="pulse-card pulse-card-pad border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">
             Impressions ({activeRangeLabel})
           </p>
@@ -761,7 +761,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
+        <div className="pulse-card pulse-card-pad border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">Average CTR</p>
           <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <span className="font-mono text-xl font-semibold text-accent-emerald tabular-nums sm:text-2xl">
@@ -771,7 +771,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-subtle bg-surface p-3 sm:p-4">
+        <div className="pulse-card pulse-card-pad border border-subtle bg-surface p-3 sm:p-4">
           <p className="text-xs text-ink-secondary">Average Position</p>
           <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <span className="font-mono text-xl font-semibold text-accent-amber tabular-nums sm:text-2xl">
@@ -785,7 +785,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
       {/* Interactive Recharts Trend */}
       <section
         aria-labelledby="chart-heading"
-        className="rounded-xl border border-subtle bg-surface p-4"
+        className="pulse-card pulse-card-pad border border-subtle bg-surface p-4"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -813,7 +813,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <section
           aria-labelledby="keywords-heading"
-          className="overflow-hidden rounded-xl border border-subtle bg-surface xl:col-span-7"
+          className="pulse-card overflow-hidden border border-subtle bg-surface xl:col-span-7"
         >
           <div className="flex flex-col gap-2 border-b border-subtle px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
             <div className="flex items-center gap-2">
@@ -861,7 +861,7 @@ export function SeoDetailClient({ detail }: SeoDetailClientProps) {
 
         <section
           aria-labelledby="pages-heading"
-          className="overflow-hidden rounded-xl border border-subtle bg-surface xl:col-span-5"
+          className="pulse-card overflow-hidden border border-subtle bg-surface xl:col-span-5"
         >
           <div className="flex items-center justify-between border-b border-subtle px-4 py-3">
             <div className="flex items-center gap-2">

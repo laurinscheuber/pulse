@@ -42,7 +42,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-const COLOR_SCHEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=s;}}catch(e){}`;
+const DESIGN_INIT_SCRIPT = `try{var r=document.documentElement,s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=s;}var a=localStorage.getItem("pulse:accent");if(a==="emerald"||a==="violet"||a==="amber"||a==="rose"||a==="slate")r.setAttribute("data-accent",a);var sf=localStorage.getItem("pulse:surface");if(sf==="glass"||sf==="sharp")r.setAttribute("data-surface",sf);var d=localStorage.getItem("pulse:density");if(d==="compact")r.setAttribute("data-density",d);var rd=localStorage.getItem("pulse:radius");if(rd==="sharp"||rd==="soft")r.setAttribute("data-radius",rd);}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -54,10 +54,10 @@ export default function RootLayout({
       <head>
         <meta name="color-scheme" content="light dark" />
         <script
-          dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }}
+          dangerouslySetInnerHTML={{ __html: DESIGN_INIT_SCRIPT }}
         />
       </head>
-      <body className="min-h-dvh bg-canvas font-sans text-ink antialiased selection:bg-sky-500/25">
+      <body className="min-h-dvh bg-canvas font-sans text-ink antialiased">
         {children}
       </body>
     </html>

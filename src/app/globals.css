@@ -4,28 +4,28 @@
   color-scheme: light dark;
 
   /* Raw palette tokens */
-  --bg-canvas-light: #f4f4f5;
+  --bg-canvas-light: #f3f4f6;
   --bg-canvas-dark: #09090b;
   --bg-surface-light: #ffffff;
-  --bg-surface-dark: #111114;
+  --bg-surface-dark: #111115;
   --bg-elevated-light: #f8fafc;
-  --bg-elevated-dark: #16161b;
-  --bg-inset-light: #f4f4f6;
-  --bg-inset-dark: #0c0c0f;
-  --bg-hover-light: rgba(9, 9, 11, 0.035);
-  --bg-hover-dark: rgba(255, 255, 255, 0.03);
+  --bg-elevated-dark: #18181f;
+  --bg-inset-light: #f1f3f5;
+  --bg-inset-dark: #0c0c10;
+  --bg-hover-light: rgba(9, 9, 11, 0.038);
+  --bg-hover-dark: rgba(255, 255, 255, 0.038);
 
-  --border-subtle-light: #e4e4e7;
-  --border-subtle-dark: #27272a;
-  --border-strong-light: #d4d4d8;
-  --border-strong-dark: #3f3f46;
+  --border-subtle-light: #e2e5ea;
+  --border-subtle-dark: #26272e;
+  --border-strong-light: #cfd4dc;
+  --border-strong-dark: #3d3f4a;
 
   --text-primary-light: #09090b;
-  --text-primary-dark: #f4f4f5;
+  --text-primary-dark: #f4f4f6;
   --text-secondary-light: #3f3f46;
-  --text-secondary-dark: #a1a1aa;
-  --text-muted-light: #71717a;
-  --text-muted-dark: #71717a;
+  --text-secondary-dark: #a6a7b3;
+  --text-muted-light: #696a73;
+  --text-muted-dark: #7d7e8a;
 
   --accent-sky-light: #0284c7;
   --accent-sky-dark: #38bdf8;
@@ -38,10 +38,27 @@
   --accent-violet-light: #7c3aed;
   --accent-violet-dark: #a78bfa;
 
-  --scrollbar-track-light: #f4f4f5;
-  --scrollbar-track-dark: #111114;
-  --scrollbar-thumb-light: #c4c4cc;
-  --scrollbar-thumb-dark: #3f3f46;
+  --scrollbar-track-light: #f3f4f6;
+  --scrollbar-track-dark: #111115;
+  --scrollbar-thumb-light: #c2c5ce;
+  --scrollbar-thumb-dark: #3d3f4a;
+
+  /* Design tokens driven by Settings (Radius, Surface Depth, Density) */
+  --radius-card: 0.75rem;
+  --radius-control: 0.5rem;
+  --table-cell-y: 0.575rem;
+  --table-cell-x: 0.625rem;
+  --card-pad: 1rem;
+  --section-gap: 1.25rem;
+
+  --shadow-card-light:
+    0 1px 2px rgba(9, 9, 11, 0.04),
+    0 4px 12px -4px rgba(9, 9, 11, 0.05);
+  --shadow-card-dark:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 8px 20px -8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  --shadow-card: var(--shadow-card-light);
 
   /* Default (light) fallback before media query / light-dark() */
   --bg-canvas: var(--bg-canvas-light);
@@ -80,14 +97,17 @@
     --accent-violet: var(--accent-violet-dark);
     --scrollbar-track: var(--scrollbar-track-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --shadow-card: var(--shadow-card-dark);
   }
 
   /* Reflect explicit <meta name="color-scheme"> override into CSS color-scheme */
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
+    --shadow-card: var(--shadow-card-dark);
   }
   &:has(> head > meta[name="color-scheme"][content="light"]) {
     color-scheme: light;
+    --shadow-card: var(--shadow-card-light);
   }
 
   /* Modern automatic resolution following computed color-scheme */
@@ -114,6 +134,64 @@
   accent-color: var(--accent-sky);
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   interpolate-size: allow-keywords;
+}
+
+/* Settings: Accessible Accent Presets (WCAG AA >= 4.5:1 on both Light & Dark surfaces) */
+:root[data-accent="emerald"] {
+  --accent-sky-light: #047857;
+  --accent-sky-dark: #34d399;
+}
+:root[data-accent="violet"] {
+  --accent-sky-light: #6d28d9;
+  --accent-sky-dark: #a78bfa;
+}
+:root[data-accent="amber"] {
+  --accent-sky-light: #b45309;
+  --accent-sky-dark: #fbbf24;
+}
+:root[data-accent="rose"] {
+  --accent-sky-light: #be123c;
+  --accent-sky-dark: #fb7185;
+}
+:root[data-accent="slate"] {
+  --accent-sky-light: #18181b;
+  --accent-sky-dark: #e4e4e7;
+}
+
+/* Settings: High-Clarity Contrast Surface Preset */
+:root[data-surface="sharp"] {
+  --bg-canvas-light: #ffffff;
+  --bg-canvas-dark: #050507;
+  --bg-surface-light: #ffffff;
+  --bg-surface-dark: #0e0e12;
+  --border-subtle-light: #9ca3af;
+  --border-subtle-dark: #4b4d5a;
+  --border-strong-light: #52525b;
+  --border-strong-dark: #71717a;
+  --text-secondary-light: #18181b;
+  --text-secondary-dark: #d4d4d8;
+  --text-muted-light: #52525b;
+  --text-muted-dark: #a1a1aa;
+  --shadow-card-light: none;
+  --shadow-card-dark: none;
+}
+
+/* Settings: Compact Ops Density */
+:root[data-density="compact"] {
+  --table-cell-y: 0.375rem;
+  --table-cell-x: 0.5rem;
+  --card-pad: 0.75rem;
+  --section-gap: 0.875rem;
+}
+
+/* Settings: Corner Radius Presets */
+:root[data-radius="sharp"] {
+  --radius-card: 0.3rem;
+  --radius-control: 0.25rem;
+}
+:root[data-radius="soft"] {
+  --radius-card: 1.05rem;
+  --radius-control: 0.7rem;
 }
 
 @theme inline {
@@ -176,6 +254,62 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Subtle top ambient accent sheen on clean & glass styles */
+body {
+  background-image: radial-gradient(
+    ellipse 70% 280px at 50% -80px,
+    color-mix(in oklab, var(--accent-sky) 8%, transparent),
+    transparent 75%
+  );
+  background-repeat: no-repeat;
+}
+
+:root[data-surface="glass"] body {
+  background-image:
+    radial-gradient(
+      ellipse 60% 340px at 18% -60px,
+      color-mix(in oklab, var(--accent-sky) 15%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 55% 320px at 84% 40px,
+      color-mix(in oklab, var(--accent-violet) 11%, transparent),
+      transparent 72%
+    );
+}
+
+:root[data-surface="sharp"] body {
+  background-image: none;
+}
+
+/* Unified elevated Pulse cards (adapts to Surface Style, Radius & Density settings) */
+.pulse-card {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+:root[data-surface="glass"] .pulse-card {
+  background-color: color-mix(in oklab, var(--bg-surface) 76%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+:root[data-density="compact"] .pulse-main {
+  row-gap: var(--section-gap);
+}
+
+:root[data-density="compact"] .pulse-card-pad {
+  padding: var(--card-pad);
+}
+
+/* Keep color picker swatch circles accurate even in Windows High Contrast Mode */
+.swatch-dot {
+  forced-color-adjust: none;
+}
+
 img,
 video {
   max-inline-size: 100%;
@@ -231,7 +365,7 @@ p {
 }
 
 ::selection {
-  background-color: color-mix(in srgb, var(--accent-sky) 24%, transparent);
+  background-color: color-mix(in oklab, var(--accent-sky) 24%, transparent);
   color: var(--text-primary);
 }
 
@@ -256,11 +390,11 @@ dialog::backdrop {
   background-color: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   box-shadow:
     0 18px 40px -10px rgba(0, 0, 0, 0.24),
     0 4px 14px -3px rgba(0, 0, 0, 0.12),
-    0 0 0 1px color-mix(in srgb, var(--border-strong) 35%, transparent);
+    0 0 0 1px color-mix(in oklab, var(--border-strong) 35%, transparent);
   max-inline-size: calc(100dvw - 1rem);
   max-block-size: min(80dvh, 36rem);
   overflow: auto;
@@ -317,7 +451,7 @@ dialog::backdrop {
   max-inline-size: 100%;
   min-block-size: 2rem;
   padding: 0.35rem 0.65rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   border: 1px solid var(--border-subtle);
   background-color: var(--bg-surface);
   color: var(--text-primary);
@@ -407,7 +541,7 @@ dialog::backdrop {
   }
 
   .pulse-select:open {
-    border-color: color-mix(in srgb, var(--accent-sky) 65%, var(--border-subtle));
+    border-color: color-mix(in oklab, var(--accent-sky) 65%, var(--border-subtle));
     background-color: var(--bg-elevated);
   }
 
@@ -420,7 +554,7 @@ dialog::backdrop {
     background-color: var(--bg-surface);
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-card);
     padding: 0.375rem;
     margin-block-start: 0.375rem;
     min-inline-size: min(max(anchor-size(width), 14rem), calc(100dvw - 1rem));
@@ -429,7 +563,7 @@ dialog::backdrop {
     box-shadow:
       0 18px 40px -10px rgba(0, 0, 0, 0.24),
       0 4px 14px -3px rgba(0, 0, 0, 0.12),
-      0 0 0 1px color-mix(in srgb, var(--border-strong) 35%, transparent);
+      0 0 0 1px color-mix(in oklab, var(--border-strong) 35%, transparent);
     opacity: 0;
     transform: translateY(-4px) scale(0.985);
     transform-origin: top center;
@@ -478,10 +612,10 @@ dialog::backdrop {
 
   /* Multiple indicators for selected state: tinted surface + ring + semibold + sky checkmark */
   .pulse-select option:checked {
-    background-color: color-mix(in srgb, var(--accent-sky) 13%, transparent);
+    background-color: color-mix(in oklab, var(--accent-sky) 14%, transparent);
     color: var(--text-primary);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-sky) 30%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-sky) 32%, transparent);
   }
 
   .pulse-select option::checkmark {
@@ -497,7 +631,7 @@ dialog::backdrop {
   inline-size: 100%;
   min-block-size: 2rem;
   padding: 0.35rem 0.6rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-control);
   border: 1px solid var(--border-subtle);
   background-color: var(--bg-inset);
   color: var(--text-primary);
@@ -682,7 +816,7 @@ dialog::backdrop {
 .ops-table tbody th,
 .ops-table tbody td {
   border-bottom: 1px solid var(--border-subtle);
-  padding: 0.575rem 0.625rem;
+  padding: var(--table-cell-y) var(--table-cell-x);
   vertical-align: middle;
 }
 
@@ -829,6 +963,24 @@ dialog::backdrop {
 
   .ops-table--stackable tbody td:last-child {
     border-bottom: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .scrollspy-nav a[aria-current="true"],
+  .scrollspy-nav a[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .pulse-select option:checked {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .pulse-card,
+  [popover].pulse-popover {
+    border: 1px solid CanvasText;
   }
 }
 

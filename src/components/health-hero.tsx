@@ -78,7 +78,7 @@ export function HealthHero({
   return (
     <section
       aria-label="System health and failover status"
-      className={`rounded-xl border bg-surface px-4 py-3 ${tone.border}`}
+      className={`pulse-card pulse-card-pad border bg-surface px-4 py-3.5 ${tone.border}`}
     >
       {failover.mode === 'failover_active' && (
         <div

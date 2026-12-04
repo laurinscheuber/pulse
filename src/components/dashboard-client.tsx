@@ -1045,7 +1045,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
   }, [fleet, isCriticalProject]);
 
   return (
-    <main className="mx-auto max-w-[1440px] space-y-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-4 sm:px-6">
+    <main className="pulse-main mx-auto flex max-w-[1440px] flex-col gap-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] pt-4 sm:px-6">
       {/* Compact Top Health & Failover Strip */}
       <HealthHero
         health={snapshot.health}
@@ -1071,7 +1071,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         <section
           role="alert"
           aria-label="Active incidents"
-          className={`rounded-xl border p-3.5 text-xs ${
+          className={`pulse-card border p-3.5 text-xs ${
             criticalIncidents.length > 0
               ? 'border-rose-500/35 bg-rose-500/8 text-accent-rose'
               : 'border-amber-500/35 bg-amber-500/8 text-accent-amber'
@@ -1204,7 +1204,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                     prev === filterKey ? 'critical' : filterKey
                   )
                 }
-                className={`rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                className={`pulse-card pulse-card-pad border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
                   isSelected
                     ? 'border-accent-sky/70 bg-surface ring-1 ring-accent-sky/30'
                     : 'border-subtle bg-surface hover:border-strong'
@@ -1319,7 +1319,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         </div>
 
         {/* Unified Project Matrix */}
-        <div className="overflow-hidden rounded-xl border border-subtle bg-surface">
+        <div className="pulse-card overflow-hidden border border-subtle bg-surface">
           <div className="flex flex-col gap-2.5 border-b border-subtle px-3.5 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-accent-emerald" aria-hidden="true" />
@@ -1459,7 +1459,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         id="uptime"
         tabIndex={-1}
         aria-labelledby="uptime-heading"
-        className="scroll-mt-28 overflow-hidden rounded-xl border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
+        className="pulse-card scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex items-center gap-2">
@@ -1506,7 +1506,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
           id="domains"
           tabIndex={-1}
           aria-labelledby="domains-heading"
-          className="scroll-mt-28 overflow-hidden rounded-xl border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
+          className="pulse-card scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
             <div className="flex items-center gap-2">
@@ -1568,7 +1568,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
         id="seo"
         tabIndex={-1}
         aria-labelledby="seo-heading"
-        className="scroll-mt-28 overflow-hidden rounded-xl border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
+        className="pulse-card scroll-mt-28 overflow-hidden border border-subtle bg-surface focus:outline-none md:scroll-mt-18"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1633,7 +1633,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
 
       {/* Quiet Collapsible Footer Drawers: Incident History (MTTR) & Sync Log */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <details className="group rounded-xl border border-subtle bg-surface">
+        <details className="pulse-card group border border-subtle bg-surface">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
             <span className="inline-flex items-center gap-2">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1694,7 +1694,7 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
           </div>
         </details>
 
-        <details className="group rounded-xl border border-subtle bg-surface">
+        <details className="pulse-card group border border-subtle bg-surface">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-muted transition-colors hover:text-ink [&::-webkit-details-marker]:hidden">
             <span className="inline-flex items-center gap-2">
               <Terminal className="h-3.5 w-3.5" aria-hidden="true" />

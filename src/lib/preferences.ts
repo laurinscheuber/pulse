@@ -3,11 +3,44 @@
 import type { SeoPeriodDays } from '@/lib/queries';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+export type AccentPreference =
+  | 'sky'
+  | 'emerald'
+  | 'violet'
+  | 'amber'
+  | 'rose'
+  | 'slate';
+export type SurfacePreference = 'clean' | 'glass' | 'sharp';
+export type DensityPreference = 'comfortable' | 'compact';
+export type RadiusPreference = 'rounded' | 'sharp' | 'soft';
 
 export const COLOR_SCHEME_STORAGE_KEY = 'color-scheme';
+export const ACCENT_STORAGE_KEY = 'pulse:accent';
+export const SURFACE_STORAGE_KEY = 'pulse:surface';
+export const DENSITY_STORAGE_KEY = 'pulse:density';
+export const RADIUS_STORAGE_KEY = 'pulse:radius';
 export const SEO_PERIOD_STORAGE_KEY = 'pulse:seo-period';
 export const CRITICAL_OVERRIDES_STORAGE_KEY = 'pulse:critical-overrides';
 export const PREFS_CHANGE_EVENT = 'pulse:prefs-changed';
+
+const VALID_ACCENTS: ReadonlySet<string> = new Set([
+  'sky',
+  'emerald',
+  'violet',
+  'amber',
+  'rose',
+  'slate',
+]);
+const VALID_SURFACES: ReadonlySet<string> = new Set([
+  'clean',
+  'glass',
+  'sharp',
+]);
+const VALID_DENSITIES: ReadonlySet<string> = new Set([
+  'comfortable',
+  'compact',
+]);
+const VALID_RADII: ReadonlySet<string> = new Set(['rounded', 'sharp', 'soft']);
 
 export function readStoredTheme(): ThemePreference {
   if (typeof window === 'undefined') return 'system';
@@ -38,6 +71,162 @@ export function applyThemePreference(pref: ThemePreference): void {
     // Theme still applied even if persistence is blocked
   }
   window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
+export function readStoredAccent(): AccentPreference {
+  if (typeof window === 'undefined') return 'sky';
+  try {
+    const val = localStorage.getItem(ACCENT_STORAGE_KEY);
+    if (val && VALID_ACCENTS.has(val)) return val as AccentPreference;
+  } catch {
+    // Ignore
+  }
+  return 'sky';
+}
+
+export function applyAccentPreference(pref: AccentPreference): void {
+  if (typeof document === 'undefined') return;
+  if (pref === 'sky') {
+    document.documentElement.removeAttribute('data-accent');
+  } else {
+    document.documentElement.setAttribute('data-accent', pref);
+  }
+  try {
+    if (pref === 'sky') {
+      localStorage.removeItem(ACCENT_STORAGE_KEY);
+    } else {
+      localStorage.setItem(ACCENT_STORAGE_KEY, pref);
+    }
+  } catch {
+    // Ignore
+  }
+  window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
+export function readStoredSurface(): SurfacePreference {
+  if (typeof window === 'undefined') return 'clean';
+  try {
+    const val = localStorage.getItem(SURFACE_STORAGE_KEY);
+    if (val && VALID_SURFACES.has(val)) return val as SurfacePreference;
+  } catch {
+    // Ignore
+  }
+  return 'clean';
+}
+
+export function applySurfacePreference(pref: SurfacePreference): void {
+  if (typeof document === 'undefined') return;
+  if (pref === 'clean') {
+    document.documentElement.removeAttribute('data-surface');
+  } else {
+    document.documentElement.setAttribute('data-surface', pref);
+  }
+  try {
+    if (pref === 'clean') {
+      localStorage.removeItem(SURFACE_STORAGE_KEY);
+    } else {
+      localStorage.setItem(SURFACE_STORAGE_KEY, pref);
+    }
+  } catch {
+    // Ignore
+  }
+  window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
+export function readStoredDensity(): DensityPreference {
+  if (typeof window === 'undefined') return 'comfortable';
+  try {
+    const val = localStorage.getItem(DENSITY_STORAGE_KEY);
+    if (val && VALID_DENSITIES.has(val)) return val as DensityPreference;
+  } catch {
+    // Ignore
+  }
+  return 'comfortable';
+}
+
+export function applyDensityPreference(pref: DensityPreference): void {
+  if (typeof document === 'undefined') return;
+  if (pref === 'comfortable') {
+    document.documentElement.removeAttribute('data-density');
+  } else {
+    document.documentElement.setAttribute('data-density', pref);
+  }
+  try {
+    if (pref === 'comfortable') {
+      localStorage.removeItem(DENSITY_STORAGE_KEY);
+    } else {
+      localStorage.setItem(DENSITY_STORAGE_KEY, pref);
+    }
+  } catch {
+    // Ignore
+  }
+  window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
+export function readStoredRadius(): RadiusPreference {
+  if (typeof window === 'undefined') return 'rounded';
+  try {
+    const val = localStorage.getItem(RADIUS_STORAGE_KEY);
+    if (val && VALID_RADII.has(val)) return val as RadiusPreference;
+  } catch {
+    // Ignore
+  }
+  return 'rounded';
+}
+
+export function applyRadiusPreference(pref: RadiusPreference): void {
+  if (typeof document === 'undefined') return;
+  if (pref === 'rounded') {
+    document.documentElement.removeAttribute('data-radius');
+  } else {
+    document.documentElement.setAttribute('data-radius', pref);
+  }
+  try {
+    if (pref === 'rounded') {
+      localStorage.removeItem(RADIUS_STORAGE_KEY);
+    } else {
+      localStorage.setItem(RADIUS_STORAGE_KEY, pref);
+    }
+  } catch {
+    // Ignore
+  }
+  window.dispatchEvent(new Event(PREFS_CHANGE_EVENT));
+}
+
+export function syncDesignPrefsToDom(): void {
+  if (typeof document === 'undefined') return;
+  const theme = readStoredTheme();
+  const meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="color-scheme"]'
+  );
+  if (meta) {
+    meta.content = theme === 'system' ? 'light dark' : theme;
+  }
+
+  const root = document.documentElement;
+  const accent = readStoredAccent();
+  if (accent === 'sky') root.removeAttribute('data-accent');
+  else root.setAttribute('data-accent', accent);
+
+  const surface = readStoredSurface();
+  if (surface === 'clean') root.removeAttribute('data-surface');
+  else root.setAttribute('data-surface', surface);
+
+  const density = readStoredDensity();
+  if (density === 'comfortable') root.removeAttribute('data-density');
+  else root.setAttribute('data-density', density);
+
+  const radius = readStoredRadius();
+  if (radius === 'rounded') root.removeAttribute('data-radius');
+  else root.setAttribute('data-radius', radius);
+}
+
+export function resetDesignPreferences(): void {
+  applyThemePreference('system');
+  applyAccentPreference('sky');
+  applySurfacePreference('clean');
+  applyDensityPreference('comfortable');
+  applyRadiusPreference('rounded');
 }
 
 export function readStoredSeoPeriod(): SeoPeriodDays {
@@ -71,7 +260,9 @@ export function readCriticalOverrides(): Record<string, boolean> {
     const raw = localStorage.getItem(CRITICAL_OVERRIDES_STORAGE_KEY);
     if (raw === cachedOverridesRaw) return cachedOverridesObj;
     cachedOverridesRaw = raw;
-    cachedOverridesObj = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    cachedOverridesObj = raw
+      ? (JSON.parse(raw) as Record<string, boolean>)
+      : {};
     return cachedOverridesObj;
   } catch {
     return cachedOverridesObj;

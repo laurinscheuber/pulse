@@ -3,10 +3,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   Bell,
+  Check,
   CheckCircle2,
   Loader2,
   Monitor,
   Moon,
+  Palette,
+  RotateCcw,
   Send,
   Settings,
   Sun,
@@ -15,12 +18,30 @@ import {
 import type { AlertChannelConfig } from '@/lib/clients/ntfy';
 import type { SeoPeriodDays } from '@/lib/queries';
 import {
+  ACCENT_STORAGE_KEY,
+  applyAccentPreference,
+  applyDensityPreference,
+  applyRadiusPreference,
+  applySurfacePreference,
   applyThemePreference,
   COLOR_SCHEME_STORAGE_KEY,
+  DENSITY_STORAGE_KEY,
   PREFS_CHANGE_EVENT,
+  RADIUS_STORAGE_KEY,
+  readStoredAccent,
+  readStoredDensity,
+  readStoredRadius,
   readStoredSeoPeriod,
+  readStoredSurface,
   readStoredTheme,
+  resetDesignPreferences,
   saveSeoPeriod,
+  SURFACE_STORAGE_KEY,
+  syncDesignPrefsToDom,
+  type AccentPreference,
+  type DensityPreference,
+  type RadiusPreference,
+  type SurfacePreference,
   type ThemePreference,
 } from '@/lib/preferences';
 import { useAnchoredPopover } from '@/lib/use-anchored-popover';
@@ -51,6 +72,45 @@ function getSystemDarkSnapshot(): boolean {
 
 const PERIOD_OPTIONS: SeoPeriodDays[] = [7, 28, 90];
 
+const ACCENT_OPTIONS: ReadonlyArray<{
+  id: AccentPreference;
+  label: string;
+  swatch: string;
+}> = [
+  { id: 'sky', label: 'Sky', swatch: '#0ea5e9' },
+  { id: 'emerald', label: 'Emerald', swatch: '#10b981' },
+  { id: 'violet', label: 'Violet', swatch: '#8b5cf6' },
+  { id: 'amber', label: 'Amber', swatch: '#f59e0b' },
+  { id: 'rose', label: 'Rose', swatch: '#f43f5e' },
+  { id: 'slate', label: 'Mono', swatch: '#52525b' },
+];
+
+const SURFACE_OPTIONS: ReadonlyArray<{
+  id: SurfacePreference;
+  label: string;
+}> = [
+  { id: 'clean', label: 'Clean' },
+  { id: 'glass', label: 'Glass' },
+  { id: 'sharp', label: 'Contrast' },
+];
+
+const DENSITY_OPTIONS: ReadonlyArray<{
+  id: DensityPreference;
+  label: string;
+}> = [
+  { id: 'comfortable', label: 'Normal' },
+  { id: 'compact', label: 'Compact' },
+];
+
+const RADIUS_OPTIONS: ReadonlyArray<{
+  id: RadiusPreference;
+  label: string;
+}> = [
+  { id: 'sharp', label: 'Sharp' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'soft', label: 'Soft' },
+];
+
 export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
   const {
     panelId,
@@ -73,6 +133,26 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
     readStoredTheme,
     () => 'system'
   );
+  const accent = useSyncExternalStore<AccentPreference>(
+    subscribePrefs,
+    readStoredAccent,
+    () => 'sky'
+  );
+  const surface = useSyncExternalStore<SurfacePreference>(
+    subscribePrefs,
+    readStoredSurface,
+    () => 'clean'
+  );
+  const density = useSyncExternalStore<DensityPreference>(
+    subscribePrefs,
+    readStoredDensity,
+    () => 'comfortable'
+  );
+  const radius = useSyncExternalStore<RadiusPreference>(
+    subscribePrefs,
+    readStoredRadius,
+    () => 'rounded'
+  );
   const seoPeriod = useSyncExternalStore<SeoPeriodDays>(
     subscribePrefs,
     readStoredSeoPeriod,
@@ -84,22 +164,31 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
     () => true
   );
 
-  // Keep <meta name="color-scheme"> synchronized if another tab updates localStorage
+  // Keep DOM theme & design attributes synchronized if another tab updates localStorage
   useEffect(() => {
+    const designKeys = new Set<string | null>([
+      null,
+      COLOR_SCHEME_STORAGE_KEY,
+      ACCENT_STORAGE_KEY,
+      SURFACE_STORAGE_KEY,
+      DENSITY_STORAGE_KEY,
+      RADIUS_STORAGE_KEY,
+    ]);
     const onStorage = (event: StorageEvent) => {
-      if (event.key === COLOR_SCHEME_STORAGE_KEY || event.key === null) {
-        const next = readStoredTheme();
-        const meta = document.querySelector<HTMLMetaElement>(
-          'meta[name="color-scheme"]'
-        );
-        if (meta) {
-          meta.content = next === 'system' ? 'light dark' : next;
-        }
+      if (designKeys.has(event.key)) {
+        syncDesignPrefsToDom();
       }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+
+  const hasCustomDesign =
+    theme !== 'system' ||
+    accent !== 'sky' ||
+    surface !== 'clean' ||
+    density !== 'comfortable' ||
+    radius !== 'rounded';
 
   const hasAlerts = Boolean(
     alertChannels?.email || alertChannels?.ntfy || alertChannels?.discord
@@ -139,7 +228,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label="Dashboard settings"
-        title="Settings (theme, timeframe, alerts)"
+        title="Settings (design, theme, timeframe, alerts)"
         style={triggerStyle}
         className={`topbar-icon-btn inline-flex items-center justify-center rounded-md border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky sm:p-1.5 ${
           open
@@ -161,14 +250,32 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
         popover="auto"
         aria-label="Dashboard settings"
         style={panelStyle}
-        className={`pulse-popover ${alignClass} w-[min(calc(100dvw-1rem),19rem)] p-3.5`}
+        className={`pulse-popover ${alignClass} w-[min(calc(100dvw-1rem),21rem)] p-4`}
       >
         <div className="space-y-4">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              <Palette className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
+              Design &amp; Theme
+            </span>
+            {hasCustomDesign && (
+              <button
+                type="button"
+                onClick={resetDesignPreferences}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-ink-muted transition-colors hover:bg-inset hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky"
+              >
+                <RotateCcw className="h-2.5 w-2.5" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+
           {/* Theme: Tri-state (System / Light / Dark) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                Appearance
+              <span className="text-[11px] font-medium text-ink-secondary">
+                Color Mode
               </span>
               <span className="font-mono text-[10px] text-ink-muted">
                 {theme === 'system'
@@ -216,8 +323,150 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
             </div>
           </div>
 
-          {/* Default SEO Overview Timeframe */}
+          {/* Accent Color Swatches */}
           <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium text-ink-secondary">
+                Accent
+              </span>
+              <span className="font-mono text-[10px] capitalize text-ink-muted">
+                {ACCENT_OPTIONS.find((a) => a.id === accent)?.label ?? accent}
+              </span>
+            </div>
+            <div
+              role="group"
+              aria-label="Accent color"
+              className="grid grid-cols-6 gap-1.5"
+            >
+              {ACCENT_OPTIONS.map((opt) => {
+                const active = accent === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.label}
+                    aria-label={`${opt.label} accent`}
+                    aria-pressed={active}
+                    onClick={() => applyAccentPreference(opt.id)}
+                    className={`group flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                      active
+                        ? 'border-accent-sky bg-elevated shadow-xs'
+                        : 'border-subtle bg-inset hover:border-strong'
+                    }`}
+                  >
+                    <span
+                      className="swatch-dot flex h-4 w-4 items-center justify-center rounded-full text-white shadow-inner"
+                      style={{ backgroundColor: opt.swatch }}
+                    >
+                      {active && (
+                        <Check
+                          className="h-2.5 w-2.5 stroke-[3]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Surface Style (Clean / Glass / Contrast) */}
+          <div className="space-y-1.5">
+            <span className="block text-[11px] font-medium text-ink-secondary">
+              Surface Style
+            </span>
+            <div
+              role="group"
+              aria-label="Surface style"
+              className="grid grid-cols-3 gap-1 rounded-lg border border-subtle bg-inset p-0.5"
+            >
+              {SURFACE_OPTIONS.map((opt) => {
+                const active = surface === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => applySurfacePreference(opt.id)}
+                    className={`rounded-md py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                      active
+                        ? 'bg-surface text-accent-sky shadow-xs ring-1 ring-subtle'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Density & Corners side-by-side */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium text-ink-secondary">
+                Density
+              </span>
+              <div
+                role="group"
+                aria-label="Interface density"
+                className="grid grid-cols-2 gap-0.5 rounded-lg border border-subtle bg-inset p-0.5"
+              >
+                {DENSITY_OPTIONS.map((opt) => {
+                  const active = density === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => applyDensityPreference(opt.id)}
+                      className={`rounded-md py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                        active
+                          ? 'bg-surface text-ink shadow-xs ring-1 ring-subtle'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium text-ink-secondary">
+                Corners
+              </span>
+              <div
+                role="group"
+                aria-label="Corner radius"
+                className="grid grid-cols-3 gap-0.5 rounded-lg border border-subtle bg-inset p-0.5"
+              >
+                {RADIUS_OPTIONS.map((opt) => {
+                  const active = radius === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => applyRadiusPreference(opt.id)}
+                      className={`rounded-md py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent-sky ${
+                        active
+                          ? 'bg-surface text-ink shadow-xs ring-1 ring-subtle'
+                          : 'text-ink-muted hover:text-ink'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Default SEO Overview Timeframe */}
+          <div className="space-y-1.5 border-t border-subtle pt-3">
             <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Default SEO Timeframe
             </span>
@@ -255,7 +504,7 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                 Incident Alerts
               </span>
               <span className="font-mono text-[10px] text-ink-muted">
-                15m check
+                5m check
               </span>
             </div>
 

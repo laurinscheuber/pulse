@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -15,6 +15,22 @@ import {
 } from 'lucide-react';
 import { applyThemePreference } from '@/lib/preferences';
 import { SiteIcon } from '@/components/site-icon';
+
+const subscribePlatform = () => () => {};
+
+function detectIsApplePlatform(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const uaData = (
+    navigator as Navigator & { userAgentData?: { platform?: string } }
+  ).userAgentData;
+  const raw =
+    uaData?.platform || navigator.platform || navigator.userAgent || '';
+  return /mac|iphone|ipad|ipod/i.test(raw);
+}
+
+function getServerPlatform(): boolean {
+  return false;
+}
 
 export interface PaletteSearchItem {
   id: string;
@@ -56,6 +72,12 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const isMac = useSyncExternalStore(
+    subscribePlatform,
+    detectIsApplePlatform,
+    getServerPlatform
+  );
+  const shortcutLabel = isMac ? '⌘F' : 'Ctrl+F';
 
   const openModal = useCallback(() => {
     const dialog = dialogRef.current;
@@ -73,10 +95,26 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
     }
   }, []);
 
-  // Global keyboard shortcut: Cmd+K / Ctrl+K (and "/" outside inputs)
+  // Global keyboard shortcuts:
+  // - Cmd+F (macOS) / Ctrl+F (Windows/Linux): opens Quick Search; pressing a 2nd time
+  //   while open closes Quick Search and lets browser native Find-in-Page handle it.
+  // - Cmd+K / Ctrl+K and "/" (outside inputs) also toggle Quick Search.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const key = e.key.toLowerCase();
+      const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+
+      if (mod && !e.altKey && !e.shiftKey && key === 'f') {
+        if (dialogRef.current?.open) {
+          closeModal();
+          return;
+        }
+        e.preventDefault();
+        openModal();
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && key === 'k') {
         e.preventDefault();
         if (dialogRef.current?.open) {
           closeModal();
@@ -103,7 +141,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeModal, openModal]);
+  }, [closeModal, isMac, openModal]);
 
   // Mandatory Safari light-dismiss fallback when `closedby="any"` is unsupported
   useEffect(() => {
@@ -279,14 +317,14 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
       <button
         type="button"
         onClick={openModal}
-        aria-label="Search projects, monitors, and SEO properties"
-        title="Quick Search (⌘K)"
+        aria-label={`Search projects, monitors, and SEO properties (${shortcutLabel})`}
+        title={`Quick Search (${shortcutLabel})`}
         className="topbar-icon-btn inline-flex items-center justify-center gap-2 rounded-md border border-subtle bg-inset p-2 text-xs text-ink-muted transition-colors hover:border-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent-sky sm:px-2.5 sm:py-1.5"
       >
         <Search className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="hidden md:inline">Search…</span>
-        <kbd className="hidden rounded border border-subtle bg-surface px-1 py-0.2 font-mono text-[10px] text-ink-muted sm:inline">
-          ⌘K
+        <kbd className="hidden rounded border border-subtle bg-surface px-1.5 py-0.2 font-mono text-[10px] text-ink-muted sm:inline">
+          {shortcutLabel}
         </kbd>
       </button>
 
@@ -295,7 +333,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         ref={dialogRef}
         {...({ closedby: 'any' } as Record<string, string>)}
         aria-labelledby={titleId}
-        className="m-auto mt-[max(0.75rem,env(safe-area-inset-top,0px))] w-[min(calc(100dvw-1rem),34rem)] overflow-hidden rounded-xl border border-subtle bg-surface p-0 text-ink shadow-2xl shadow-black/40 sm:mt-[12dvh]"
+        className="pulse-card m-auto mt-[max(0.75rem,env(safe-area-inset-top,0px))] w-[min(calc(100dvw-1rem),34rem)] overflow-hidden border border-subtle bg-surface p-0 text-ink shadow-2xl shadow-black/40 sm:mt-[12dvh]"
       >
         <h1 id={titleId} className="sr-status">
           Quick search across projects, monitors, and SEO properties
@@ -389,7 +427,7 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
 
         <div className="hidden items-center justify-between border-t border-subtle bg-inset/60 px-3.5 py-2 font-mono text-[10px] text-ink-muted sm:flex">
           <span>↑↓ navigate · ↵ select · esc close</span>
-          <span>⌘K</span>
+          <span>{shortcutLabel} again for page find</span>
         </div>
       </dialog>
     </>

@@ -182,7 +182,7 @@ export function TopBar({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/92 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-subtle bg-canvas/85 pt-[env(safe-area-inset-top,0px)] shadow-xs backdrop-blur-md">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-3 gap-y-0 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-6 md:min-h-13 md:flex-nowrap">
         {/* Left: Brand + Node Switcher */}
         <div className="flex min-h-12 items-center gap-2.5 sm:gap-3">
