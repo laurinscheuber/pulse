@@ -171,6 +171,9 @@ CREATE TABLE IF NOT EXISTS alert_states (
   label TEXT NOT NULL,
   state TEXT NOT NULL,
   detail TEXT NOT NULL,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  notified_alert INTEGER NOT NULL DEFAULT 0,
+  cooldown_until TEXT,
   last_changed_at TEXT NOT NULL,
   last_notified_at TEXT
 );
@@ -250,6 +253,25 @@ function initializeSqlite(): Database.Database {
   }
   if (!uptimeCols.has('uptime_all_time')) {
     sqlite.exec('ALTER TABLE uptime_monitors ADD COLUMN uptime_all_time REAL NOT NULL DEFAULT 0;');
+  }
+
+  const alertCols = new Set(
+    (sqlite.prepare('PRAGMA table_info(alert_states)').all() as Array<{ name: string }>).map(
+      (c) => c.name
+    )
+  );
+  if (!alertCols.has('consecutive_failures')) {
+    sqlite.exec(
+      "ALTER TABLE alert_states ADD COLUMN consecutive_failures INTEGER NOT NULL DEFAULT 0; UPDATE alert_states SET consecutive_failures = CASE WHEN state = 'alert' THEN 2 ELSE 0 END;"
+    );
+  }
+  if (!alertCols.has('notified_alert')) {
+    sqlite.exec(
+      "ALTER TABLE alert_states ADD COLUMN notified_alert INTEGER NOT NULL DEFAULT 0; UPDATE alert_states SET notified_alert = CASE WHEN state = 'alert' THEN 1 ELSE 0 END;"
+    );
+  }
+  if (!alertCols.has('cooldown_until')) {
+    sqlite.exec('ALTER TABLE alert_states ADD COLUMN cooldown_until TEXT;');
   }
 
   globalForDb.sqlite = sqlite;

@@ -35,6 +35,7 @@ import {
   fetchUptimeRobotData,
   type UptimeFetchResult,
 } from '@/lib/clients/uptimerobot';
+import { extractHostname, isDefaultCriticalName } from '@/lib/fleet';
 import { collectLocalHostMetrics } from '@/lib/host-metrics';
 
 export type SyncSource = 'gsc' | 'coolify' | 'uptimerobot';
@@ -293,6 +294,10 @@ interface ObservedCheck {
   label: string;
   state: 'ok' | 'alert';
   detail: string;
+  /** Consecutive failing checks required before opening an incident & sending alerts. */
+  confirmChecks: number;
+  /** Cooldown (minutes) after an alert notification to suppress flapping spam. */
+  cooldownMinutes: number;
 }
 
 async function syncInfomaniak(force: boolean): Promise<void> {
@@ -569,20 +574,32 @@ async function evaluateIncidentTransitions(
   const db = getDb();
   const observed: ObservedCheck[] = [];
 
+  // Track actively monitored public hostnames so production Coolify apps get tighter thresholds
+  const monitoredHosts = new Set<string>();
+  const allMonitors = db.select().from(uptimeMonitors).all();
+  for (const m of allMonitors) {
+    if (m.isMock || m.statusLabel === 'paused') continue;
+    const h = extractHostname(m.url);
+    if (h) monitoredHosts.add(h);
+  }
+
   if (checkUptime) {
-    const monitors = db.select().from(uptimeMonitors).all();
-    for (const m of monitors) {
+    for (const m of allMonitors) {
       if (m.isMock || m.statusLabel === 'paused') continue;
       const isAlert = m.statusLabel === 'down' || m.statusLabel === 'seems_down';
+      const isHardDown = m.statusLabel === 'down';
       observed.push({
         key: `uptime:${m.id}`,
         source: 'uptime',
-        severity: m.statusLabel === 'down' ? 'critical' : 'warning',
+        severity: isHardDown ? 'critical' : 'warning',
         label: m.friendlyName,
         state: isAlert ? 'alert' : 'ok',
         detail: isAlert
           ? `${m.friendlyName} (${m.url}) is ${m.statusLabel.replace('_', ' ').toUpperCase()}`
           : `${m.friendlyName} (${m.url}) recovered (UP)`,
+        // UptimeRobot confirms DOWN internally; debounce transient seems_down across 2 checks
+        confirmChecks: isHardDown ? 1 : 2,
+        cooldownMinutes: 30,
       });
     }
   }
@@ -600,6 +617,8 @@ async function evaluateIncidentTransitions(
         detail: inst.reachable
           ? `Coolify server "${inst.name}" is reachable again`
           : `Coolify server "${inst.name}" unreachable: ${inst.errorMessage ?? 'connection error'}`,
+        confirmChecks: 1,
+        cooldownMinutes: 30,
       });
     }
 
@@ -610,15 +629,27 @@ async function evaluateIncidentTransitions(
         res.status === 'degraded' ||
         res.status === 'restarting' ||
         res.status === 'stopped';
+      const rawLower = res.rawStatus.toLowerCase();
+      const isStarting = rawLower.includes('starting');
+      const resHost = extractHostname(res.fqdn?.split(',')[0]);
+      const isCriticalApp =
+        isDefaultCriticalName(res.name) ||
+        (resHost !== null && monitoredHosts.has(resHost));
+
       observed.push({
         key: `coolify:resource:${res.id}`,
         source: 'coolify',
-        severity: res.status === 'degraded' ? 'critical' : 'warning',
+        severity:
+          res.status === 'degraded' && !isStarting ? 'critical' : 'warning',
         label: `${res.name} (${res.instanceName})`,
         state: isAlert ? 'alert' : 'ok',
         detail: isAlert
-          ? `${res.name} on ${res.instanceName} changed to ${res.status.toUpperCase()} (${res.rawStatus})`
+          ? `${res.name} on ${res.instanceName} stayed ${res.status.toUpperCase()} (${res.rawStatus})`
           : `${res.name} on ${res.instanceName} is RUNNING again`,
+        // Ignore brief deploy swaps / single-tick restarts:
+        // 2 consecutive checks (~5-10m) for critical/monitored apps, 3 checks (~10-15m) for side projects
+        confirmChecks: isCriticalApp ? 2 : 3,
+        cooldownMinutes: isCriticalApp ? 30 : 60,
       });
     }
   }
@@ -639,7 +670,7 @@ async function evaluateIncidentTransitions(
     const h = toHost(r.fqdn);
     if (h) activeHosts.add(h);
   }
-  for (const m of db.select().from(uptimeMonitors).all()) {
+  for (const m of allMonitors) {
     if (m.isMock) continue;
     const h = toHost(m.url);
     if (h) activeHosts.add(h);
@@ -665,10 +696,12 @@ async function evaluateIncidentTransitions(
           ? `TLS certificate for ${cert.hostname} expires in ${cert.daysRemaining}d (${cert.issuer ?? 'unknown issuer'})`
           : `TLS certificate error for ${cert.hostname}: ${cert.error ?? 'invalid'}`
         : `TLS certificate for ${cert.hostname} is valid (${cert.daysRemaining ?? '?'}d left)`,
+      confirmChecks: 1,
+      cooldownMinutes: 720,
     });
   }
 
-  // Evaluate local host resource pressure (RAM >= 90% or Disk >= 90%)
+  // Evaluate local host resource pressure (RAM >= 90% or Disk >= 90% sustained across 2 checks)
   const host = collectLocalHostMetrics();
   observed.push({
     key: `host:mem:${host.nodeName}`,
@@ -678,8 +711,10 @@ async function evaluateIncidentTransitions(
     state: host.memUsedPct >= 90 ? 'alert' : 'ok',
     detail:
       host.memUsedPct >= 90
-        ? `High memory usage on ${host.nodeName}: ${host.memUsedPct}% used`
+        ? `Sustained high memory usage on ${host.nodeName}: ${host.memUsedPct}% used`
         : `Memory usage on ${host.nodeName} normalized (${host.memUsedPct}%)`,
+    confirmChecks: 2,
+    cooldownMinutes: 60,
   });
   if (host.diskUsedPct !== null) {
     observed.push({
@@ -690,8 +725,10 @@ async function evaluateIncidentTransitions(
       state: host.diskUsedPct >= 90 ? 'alert' : 'ok',
       detail:
         host.diskUsedPct >= 90
-          ? `High disk usage on ${host.nodeName}: ${host.diskUsedPct}% used`
+          ? `Sustained high disk usage on ${host.nodeName}: ${host.diskUsedPct}% used`
           : `Disk usage on ${host.nodeName} normalized (${host.diskUsedPct}%)`,
+      confirmChecks: 2,
+      cooldownMinutes: 60,
     });
   }
 
@@ -709,6 +746,8 @@ async function evaluateIncidentTransitions(
       detail: expiring
         ? `Infomaniak domain ${dom.domain} expires in ${dom.daysRemaining}d`
         : `Infomaniak domain ${dom.domain} renewed (${dom.daysRemaining ?? '?'}d left)`,
+      confirmChecks: 1,
+      cooldownMinutes: 720,
     });
   }
 
@@ -724,6 +763,8 @@ async function evaluateIncidentTransitions(
       detail: isIssue
         ? `Infomaniak ${item.name} flagged (${item.locked ? 'LOCKED' : 'MAINTENANCE'})`
         : `Infomaniak ${item.name} normal again`,
+      confirmChecks: 1,
+      cooldownMinutes: 360,
     });
   }
 
@@ -740,6 +781,8 @@ async function evaluateIncidentTransitions(
       detail: isAlert
         ? `Cloudflare Tunnel "${tun.name}" is ${tun.status.toUpperCase()} (${tun.connectionsCount} connections)`
         : `Cloudflare Tunnel "${tun.name}" is HEALTHY again (${tun.connectionsCount} connections)`,
+      confirmChecks: 1,
+      cooldownMinutes: 30,
     });
   }
 
@@ -779,6 +822,8 @@ async function evaluateIncidentTransitions(
       detail: primaryPulseReachable
         ? `Primary Cloud VPS (${primaryHealthUrl}) is reachable again`
         : `Primary Cloud VPS (${primaryHealthUrl}) unreachable (${primaryErr ?? 'timeout'}) — Mac mini failover active`,
+      confirmChecks: 1,
+      cooldownMinutes: 30,
     });
   }
 
@@ -795,12 +840,61 @@ async function evaluateIncidentTransitions(
 
   for (const item of observed) {
     const prev = existingMap.get(item.key);
-    const transitioned = Boolean(prev && prev.state !== item.state);
+    const prevState = prev?.state ?? 'ok';
+    const prevFailures = prev?.consecutiveFailures ?? 0;
+    const prevNotified = Boolean(prev?.notifiedAlert);
+    const prevCooldownMs = prev?.cooldownUntil
+      ? Date.parse(prev.cooldownUntil) || 0
+      : 0;
+    const inCooldown = prevCooldownMs > nowMs;
 
-    if (!isInitialSeed && transitioned) {
-      if (item.state === 'alert') {
-        newAlerts.push(item);
-        // Record open incident event
+    let nextState: 'ok' | 'pending' | 'alert' = 'ok';
+    let nextFailures = 0;
+    let nextNotified = prevNotified;
+    let nextCooldownUntil = prev?.cooldownUntil ?? null;
+    let nextLastChangedAt = prev?.lastChangedAt ?? now;
+    let nextLastNotifiedAt = prev?.lastNotifiedAt ?? null;
+
+    if (item.state === 'alert') {
+      nextFailures = prevFailures + 1;
+      const firstFailMs =
+        prevState === 'pending' && prev?.lastChangedAt
+          ? Date.parse(prev.lastChangedAt) || nowMs
+          : nowMs;
+      const minConfirmDurationMs =
+        item.confirmChecks > 1 ? (item.confirmChecks - 1) * 3 * 60 * 1000 : 0;
+      const elapsedFailMs = Math.max(0, nowMs - firstFailMs);
+      const confirmed =
+        nextFailures >= item.confirmChecks &&
+        elapsedFailMs >= minConfirmDurationMs;
+
+      if (isInitialSeed) {
+        // Seed initial state cleanly without blasting notifications on first boot
+        nextState = confirmed ? 'alert' : 'pending';
+        nextNotified = false;
+        nextLastChangedAt = now;
+      } else if (!prev && item.confirmChecks === 1) {
+        // Newly discovered resource already failing on its very first scan: record quietly
+        nextState = 'alert';
+        nextNotified = false;
+        nextLastChangedAt = now;
+      } else if (!confirmed) {
+        // Below confirmation threshold (e.g., 1st check during brief deploy/restart):
+        // stay silent in 'pending' state and remember onset time
+        nextState = 'pending';
+        nextNotified = false;
+        if (prevState === 'ok' || !prev) {
+          nextLastChangedAt = now;
+        }
+      } else if (prevState !== 'alert') {
+        // Confirmed transition into active 'alert' (from 'ok' or 'pending')
+        nextState = 'alert';
+        const incidentStartedAt =
+          prevState === 'pending' && prev?.lastChangedAt
+            ? prev.lastChangedAt
+            : now;
+        nextLastChangedAt = incidentStartedAt;
+
         db.insert(incidentEvents)
           .values({
             incidentKey: item.key,
@@ -808,14 +902,35 @@ async function evaluateIncidentTransitions(
             label: item.label,
             severity: item.severity,
             detail: item.detail,
-            startedAt: now,
+            startedAt: incidentStartedAt,
             resolvedAt: null,
             durationSec: null,
           })
           .run();
+
+        if (!inCooldown) {
+          newAlerts.push(item);
+          nextNotified = true;
+          nextLastNotifiedAt = now;
+          nextCooldownUntil = new Date(
+            nowMs + item.cooldownMinutes * 60 * 1000
+          ).toISOString();
+        } else {
+          // Recorded in Incident History, but email suppressed during anti-flap cooldown
+          nextNotified = false;
+        }
       } else {
-        recoveries.push(item);
-        // Close matching open incident event(s) and calculate MTTR duration
+        // Still in confirmed 'alert' state — no repeat email
+        nextState = 'alert';
+      }
+    } else {
+      // Observed healthy ('ok')
+      nextState = 'ok';
+      nextFailures = 0;
+
+      if (!isInitialSeed && prevState === 'alert') {
+        nextLastChangedAt = now;
+        // Close open incident event(s) and compute accurate MTTR
         const openRows = db
           .select()
           .from(incidentEvents)
@@ -834,7 +949,17 @@ async function evaluateIncidentTransitions(
             .where(eq(incidentEvents.id, openRow.id))
             .run();
         }
+
+        // Only send a Recovery notification if we actually alerted on this incident!
+        if (prevNotified) {
+          recoveries.push(item);
+          nextLastNotifiedAt = now;
+        }
+      } else if (prevState === 'pending') {
+        // Recovered before reaching confirmation threshold: clear silently (zero emails!)
+        nextLastChangedAt = now;
       }
+      nextNotified = false;
     }
 
     db.insert(alertStates)
@@ -842,19 +967,25 @@ async function evaluateIncidentTransitions(
         key: item.key,
         source: item.source,
         label: item.label,
-        state: item.state,
+        state: nextState,
         detail: item.detail,
-        lastChangedAt: transitioned || !prev ? now : prev.lastChangedAt,
-        lastNotifiedAt: !isInitialSeed && transitioned ? now : (prev?.lastNotifiedAt ?? null),
+        consecutiveFailures: nextFailures,
+        notifiedAlert: nextNotified,
+        cooldownUntil: nextCooldownUntil,
+        lastChangedAt: nextLastChangedAt,
+        lastNotifiedAt: nextLastNotifiedAt,
       })
       .onConflictDoUpdate({
         target: alertStates.key,
         set: {
           label: item.label,
-          state: item.state,
+          state: nextState,
           detail: item.detail,
-          lastChangedAt: transitioned || !prev ? now : prev.lastChangedAt,
-          lastNotifiedAt: !isInitialSeed && transitioned ? now : (prev?.lastNotifiedAt ?? null),
+          consecutiveFailures: nextFailures,
+          notifiedAlert: nextNotified,
+          cooldownUntil: nextCooldownUntil,
+          lastChangedAt: nextLastChangedAt,
+          lastNotifiedAt: nextLastNotifiedAt,
         },
       })
       .run();

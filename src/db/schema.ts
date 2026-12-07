@@ -235,8 +235,13 @@ export const alertStates = sqliteTable('alert_states', {
   key: text('key').primaryKey(), // e.g. 'uptime:12345', 'coolify:instance:Cloud VPS', 'ssl:invoicy.ch'
   source: text('source').notNull(), // 'uptime' | 'coolify' | 'ssl' | 'host'
   label: text('label').notNull(),
-  state: text('state').notNull(), // 'ok' | 'alert'
+  state: text('state').notNull(), // 'ok' | 'pending' | 'alert'
   detail: text('detail').notNull(),
+  consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+  notifiedAlert: integer('notified_alert', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  cooldownUntil: text('cooldown_until'),
   lastChangedAt: text('last_changed_at').notNull(),
   lastNotifiedAt: text('last_notified_at'),
 });

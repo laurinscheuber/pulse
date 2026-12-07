@@ -554,8 +554,11 @@ export function SettingsMenu({ alertChannels }: SettingsMenuProps) {
                 <Bell className="h-3 w-3 text-accent-sky" aria-hidden="true" />
                 Incident Alerts
               </span>
-              <span className="font-mono text-[10px] text-ink-muted">
-                5m check
+              <span
+                className="font-mono text-[10px] text-ink-muted"
+                title="5m health checks · container alerts require 2–3 consecutive failures with 30–60m anti-flap cooldown"
+              >
+                5m · anti-flap
               </span>
             </div>
 

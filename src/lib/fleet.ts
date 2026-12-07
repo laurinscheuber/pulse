@@ -53,6 +53,11 @@ const DEFAULT_CRITICAL_PATTERNS: RegExp[] = [
   /^volleymutschellen$/i,
 ];
 
+export function isDefaultCriticalName(rawName: string): boolean {
+  const cleaned = cleanResourceName(rawName);
+  return DEFAULT_CRITICAL_PATTERNS.some((rx) => rx.test(cleaned));
+}
+
 /**
  * Cleans auto-generated Coolify git names like
  * "laurinscheuber/allsortedout:main-yw0c44ggs0840oskks848kkk" -> "allsortedout"
