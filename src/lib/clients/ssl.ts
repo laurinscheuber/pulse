@@ -12,7 +12,7 @@ export interface SslProbeResult {
 }
 
 const SKIP_HOST_REGEX =
-  /^(localhost|127\.|10\.|192\.168\.|100\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$|\.example\.com$/i;
+  /^(localhost|127\.|10\.|192\.168\.|100\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$|\.example\.com$|\.sslip\.io$/i;
 
 export function extractCheckableHostnames(urls: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();

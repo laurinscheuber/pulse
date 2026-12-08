@@ -1,11 +1,12 @@
 /**
- * Multi-Domain Active-Passive Cloudflare Failover Worker (v2.3)
+ * Multi-Domain Active-Passive Cloudflare Failover Worker (v2.4)
  *
  * Routes public traffic to Primary Cloud VPS origin and transparently fails over
  * to the Mac mini standby origin (via Cloudflare Tunnel) when Primary returns a
  * network error, timeout, or 502/503/504/52x origin failure.
  *
  * Features:
+ * - Canonical 301/308 SEO redirects at the Cloudflare Edge (0% duplicate content, <5ms)
  * - Per-host 30s edge cooldown cache so sub-requests fail over in ~30ms during VPS outages
  * - Safe Location header rewriting back to the public origin
  * - Diagnostics endpoint on every routed host:
@@ -47,6 +48,7 @@ const ROUTES = {
     primary: 'https://scheuberit-vps.scheuber.dev',
     failover: 'https://scheuberit-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://scheuber-it.ch',
   },
   'physiotherapie-alkevanleeuwen.ch': {
     label: 'Physiotherapie Alke van Leeuwen',
@@ -60,6 +62,7 @@ const ROUTES = {
     primary: 'https://alkevanleeuwen-vps.scheuber.dev',
     failover: 'https://alkevanleeuwen-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://physiotherapie-alkevanleeuwen.ch',
   },
   'volleymutschellen.ch': {
     label: 'Volley Mutschellen',
@@ -73,6 +76,7 @@ const ROUTES = {
     primary: 'https://volleymutschellen-vps.scheuber.dev',
     failover: 'https://volleymutschellen-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://volleymutschellen.ch',
   },
   'bridgy-plugin.ch': {
     label: 'Bridgy Plugin',
@@ -86,6 +90,7 @@ const ROUTES = {
     primary: 'https://bridgy-vps.scheuber.dev',
     failover: 'https://bridgy-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://bridgy-plugin.ch',
   },
   'privattools.ch': {
     label: 'PrivatTools',
@@ -99,43 +104,49 @@ const ROUTES = {
     primary: 'https://privattools-vps.scheuber.dev',
     failover: 'https://privattools-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://privattools.ch',
   },
   'privattools.com': {
     label: 'PrivatTools (.com)',
     primary: 'https://privattools-vps.scheuber.dev',
     failover: 'https://privattools-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://privattools.ch',
   },
   'www.privattools.com': {
     label: 'PrivatTools (.com www)',
     primary: 'https://privattools-vps.scheuber.dev',
     failover: 'https://privattools-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://privattools.ch',
   },
-  'feuerwerkszauber.ch': {
+  'www.feuerwerkszauber.ch': {
     label: 'Feuerwerkszauber',
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',
     primarySite: true,
   },
-  'www.feuerwerkszauber.ch': {
-    label: 'Feuerwerkszauber (www)',
+  'feuerwerkszauber.ch': {
+    label: 'Feuerwerkszauber (apex)',
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://www.feuerwerkszauber.ch',
   },
   'feuerwerkzauber.ch': {
     label: 'Feuerwerkzauber (alias)',
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://www.feuerwerkszauber.ch',
   },
   'www.feuerwerkzauber.ch': {
     label: 'Feuerwerkzauber (alias www)',
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',
+    redirectTo: 'https://www.feuerwerkszauber.ch',
   },
 };
 
@@ -365,7 +376,7 @@ function renderDiagnosticsHtml(report) {
       <pre>${escapeHtml(JSON.stringify(report, null, 2))}</pre>
     </details>
 
-    <p class="foot">Cloudflare Active-Passive Edge Failover · pulse-failover v2.3</p>
+    <p class="foot">Cloudflare Active-Passive Edge Failover · pulse-failover v2.4</p>
   </main>
 </body>
 </html>`;
@@ -557,6 +568,23 @@ const worker = {
         headers: {
           'Cache-Control': 'no-store, no-cache, max-age=0',
           'CDN-Cache-Control': 'no-store',
+        },
+      });
+    }
+
+    // Canonical SEO 301/308 redirect directly at the Cloudflare Edge (preserves path + query)
+    if (route.redirectTo) {
+      const target = `${route.redirectTo}${url.pathname}${url.search}`;
+      const status =
+        request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
+      return new Response(null, {
+        status,
+        headers: {
+          Location: target,
+          'Cache-Control': 'public, max-age=3600',
+          'X-Pulse-Origin': 'edge-redirect',
+          'X-Pulse-Failover': 'standby',
+          'X-Pulse-Failover-Active': 'false',
         },
       });
     }

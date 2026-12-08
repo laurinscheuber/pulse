@@ -115,7 +115,7 @@ const HA_SITES: ReadonlyArray<{
   {
     id: 'feuerwerkszauber',
     label: 'Feuerwerkszauber',
-    domain: 'feuerwerkszauber.ch',
+    domain: 'www.feuerwerkszauber.ch',
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',

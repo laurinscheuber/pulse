@@ -53,6 +53,17 @@ const DEFAULT_CRITICAL_PATTERNS: RegExp[] = [
   /^volleymutschellen$/i,
 ];
 
+const WARM_STANDBY_PATTERNS: RegExp[] = [
+  /^assessment-scs-standby$/i,
+  /^invoicy-standby$/i,
+  /^supabase-invoicy-standby$/i,
+];
+
+export function isWarmStandbyName(rawName: string): boolean {
+  const cleaned = cleanResourceName(rawName);
+  return WARM_STANDBY_PATTERNS.some((rx) => rx.test(cleaned));
+}
+
 export function isDefaultCriticalName(rawName: string): boolean {
   const cleaned = cleanResourceName(rawName);
   return DEFAULT_CRITICAL_PATTERNS.some((rx) => rx.test(cleaned));
@@ -252,10 +263,22 @@ export function buildUnifiedFleet(params: {
       };
     }
 
-    // Worst status across hosts
+    // Worst status across hosts (ignore intentionally parked Warm-Standby mirrors when Primary is healthy)
+    const primaryRunning = entry.hosts.some(
+      (h) => h.instanceRole === 'primary' && h.status === 'running'
+    );
+    const hasWarmStandby = [...entry.rawNames].some((n) => isWarmStandbyName(n));
     let worstStatus: FleetProject['overallStatus'] = 'running';
     let worstRank = -1;
     for (const h of entry.hosts) {
+      if (
+        primaryRunning &&
+        hasWarmStandby &&
+        h.instanceRole === 'failover' &&
+        h.status === 'stopped'
+      ) {
+        continue;
+      }
       const r = statusSeverityRank(h.status);
       if (r > worstRank) {
         worstRank = r;

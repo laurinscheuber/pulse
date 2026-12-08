@@ -46,6 +46,7 @@ import {
 } from '@/lib/host-metrics';
 import type { ResponseTimePoint } from '@/lib/clients/uptimerobot';
 import { formatDeltaPercent } from '@/lib/format';
+import { isWarmStandbyName } from '@/lib/fleet';
 
 export type SeoPeriodDays = 7 | 28 | 90;
 
@@ -503,6 +504,11 @@ export async function getDashboardSnapshot(options?: {
       });
     }
     for (const r of g.resources) {
+      const isParkedWarmStandby =
+        g.instance.role === 'failover' &&
+        isWarmStandbyName(r.name) &&
+        r.status === 'stopped';
+      if (isParkedWarmStandby) continue;
       if (r.status === 'degraded' || r.status === 'restarting' || r.status === 'stopped') {
         incidents.push({
           id: `coolify:resource:${r.id}`,
@@ -929,7 +935,9 @@ export async function getDashboardSnapshot(options?: {
     const degradedCount = resources.filter(
       (r) => r.status === 'degraded' || r.status === 'restarting'
     ).length;
-    const stoppedCount = resources.filter((r) => r.status === 'stopped').length;
+    const stoppedCount = resources.filter(
+      (r) => r.status === 'stopped' && !isWarmStandbyName(r.name)
+    ).length;
     const totalRes = Math.max(1, resources.length);
     // Degraded/restarting containers penalize heavier than intentionally stopped ones
     const workloadRatio = Math.max(

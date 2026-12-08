@@ -1,14 +1,16 @@
 import { getDashboardSnapshot } from '@/lib/queries';
 import { runFailoverDiagnostics } from '@/app/api/failover/diagnostics/route';
+import { getStatefulFailoverStatus } from '@/lib/stateful-failover';
 import { TopBar } from '@/components/top-bar';
 import { FailoverDiagnosticsClient } from '@/components/failover-diagnostics-client';
 
 export const dynamic = 'force-dynamic';
 
 export default async function FailoverDiagnosticsPage() {
-  const [snapshot, diagnostics] = await Promise.all([
+  const [snapshot, diagnostics, stateful] = await Promise.all([
     getDashboardSnapshot(),
     runFailoverDiagnostics(),
+    getStatefulFailoverStatus(),
   ]);
 
   return (
@@ -19,7 +21,10 @@ export default async function FailoverDiagnosticsPage() {
         alertChannels={snapshot.alertChannels}
         failover={snapshot.failover}
       />
-      <FailoverDiagnosticsClient initialData={diagnostics} />
+      <FailoverDiagnosticsClient
+        initialData={diagnostics}
+        initialStateful={stateful}
+      />
     </div>
   );
 }

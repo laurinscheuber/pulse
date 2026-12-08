@@ -35,7 +35,7 @@ import {
   fetchUptimeRobotData,
   type UptimeFetchResult,
 } from '@/lib/clients/uptimerobot';
-import { extractHostname, isDefaultCriticalName } from '@/lib/fleet';
+import { extractHostname, isDefaultCriticalName, isWarmStandbyName } from '@/lib/fleet';
 import { collectLocalHostMetrics } from '@/lib/host-metrics';
 
 export type SyncSource = 'gsc' | 'coolify' | 'uptimerobot';
@@ -430,7 +430,9 @@ async function syncSslCertificates(force: boolean): Promise<number> {
   const cfZones = db.select().from(cloudflareZones).all();
   const urls: Array<string | null | undefined> = [
     'https://pulse.scheuber.dev',
-    ...resources.filter((r) => !r.isMock).map((r) => r.fqdn),
+    ...resources
+      .filter((r) => !r.isMock && !(isWarmStandbyName(r.name) && r.status === 'stopped'))
+      .map((r) => r.fqdn),
     ...monitors.filter((m) => !m.isMock).map((m) => m.url),
     ...cfZones.map((z) => `https://${z.name}`),
   ];
@@ -625,10 +627,13 @@ async function evaluateIncidentTransitions(
     const resources = db.select().from(coolifyResources).all();
     for (const res of resources) {
       if (res.isMock) continue;
+      const isParkedWarmStandby =
+        isWarmStandbyName(res.name) && res.status === 'stopped';
       const isAlert =
-        res.status === 'degraded' ||
-        res.status === 'restarting' ||
-        res.status === 'stopped';
+        !isParkedWarmStandby &&
+        (res.status === 'degraded' ||
+          res.status === 'restarting' ||
+          res.status === 'stopped');
       const rawLower = res.rawStatus.toLowerCase();
       const isStarting = rawLower.includes('starting');
       const resHost = extractHostname(res.fqdn?.split(',')[0]);

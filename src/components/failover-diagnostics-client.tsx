@@ -21,10 +21,13 @@ import type {
   FailoverDiagnosticsResponse,
   OriginProbeResult,
 } from '@/app/api/failover/diagnostics/route';
+import type { StatefulFailoverResponse } from '@/lib/stateful-failover';
 import { SiteIcon } from '@/components/site-icon';
+import { StatefulFailoverPanel } from '@/components/stateful-failover-panel';
 
 interface FailoverDiagnosticsClientProps {
   initialData: FailoverDiagnosticsResponse;
+  initialStateful: StatefulFailoverResponse;
 }
 
 function formatTimeCH(iso: string): string {
@@ -134,6 +137,7 @@ function OriginTile({
 
 export function FailoverDiagnosticsClient({
   initialData,
+  initialStateful,
 }: FailoverDiagnosticsClientProps) {
   const [data, setData] = useState<FailoverDiagnosticsResponse>(initialData);
   const [probing, setProbing] = useState(false);
@@ -327,8 +331,19 @@ export function FailoverDiagnosticsClient({
         )}
       </section>
 
+      {/* Stateful Warm-Standby Manual Switch (Assessment SCS + Invoicy/Supabase) */}
+      <StatefulFailoverPanel initialStateful={initialStateful} />
+
       {/* Per-Site HA Probe Cards */}
       <section aria-label="Per-site failover probes" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-ink">
+            Automatic Stateless Edge Failover ({data.sites.length} Sites)
+          </h2>
+          <span className="font-mono text-[10px] text-ink-muted">
+            Cloudflare Worker · &lt;5s Auto-Switch
+          </span>
+        </div>
         {data.sites.map((site) => (
           <article
             key={site.id}
