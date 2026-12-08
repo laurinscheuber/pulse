@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import {
+  Activity,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -441,11 +443,17 @@ export function NodeSwitcher({
             <ArrowRight className="h-3 w-3 text-ink-muted" aria-hidden="true" />
           </a>
 
-          {/* Subtle debug footer */}
-          <div className="flex items-center justify-between border-t border-subtle pt-2 font-mono text-[10px] text-ink-muted">
-            <span>Node: {failover?.currentNode ?? nodeName}</span>
+          {/* Diagnostics & Debug Footer */}
+          <div className="flex items-center justify-between gap-2 border-t border-subtle pt-2 font-mono text-[10px] text-ink-muted">
+            <Link
+              href="/failover"
+              className="inline-flex items-center gap-1 font-medium text-accent-sky hover:underline"
+            >
+              <Activity className="h-3 w-3" aria-hidden="true" />
+              <span>Failover Diagnostics</span>
+            </Link>
             <a
-              href="/_failover/status"
+              href="/_failover/status?format=json"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 hover:text-ink-secondary"

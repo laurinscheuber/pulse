@@ -188,6 +188,17 @@ export function CommandPalette({ items = [], onTriggerSync }: CommandPaletteProp
         action: 'sync',
       },
       {
+        id: 'action:diagnostics',
+        group: 'Actions',
+        title: 'Open Failover & HA Diagnostics',
+        subtitle: 'Live probes for VPS Primary, Mac mini Tunnel & Edge Worker',
+        badge: 'HA',
+        badgeTone: 'sky',
+        keywords: 'diagnostics failover status ha tunnel worker',
+        href: '/failover',
+        external: false,
+      },
+      {
         id: 'action:mac',
         group: 'Actions',
         title: 'Switch to Mac mini Failover',

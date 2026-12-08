@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { ExternalLink, Zap } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Zap } from 'lucide-react';
 import type { FailoverStatusSummary } from '@/lib/failover';
 import type { HealthScoreSummary } from '@/lib/queries';
 import { formatUptimePercent } from '@/lib/format';
@@ -144,15 +145,13 @@ export function HealthHero({
             <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Cloud VPS unreachable — serving automatically from Mac mini Failover.
           </span>
-          <a
-            href="/_failover/status"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-[11px] underline underline-offset-2"
+          <Link
+            href="/failover"
+            className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-medium transition-colors hover:bg-amber-500/25"
           >
             <span>Diagnostics</span>
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </a>
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </Link>
         </div>
       )}
 

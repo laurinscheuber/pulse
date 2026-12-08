@@ -90,9 +90,17 @@ export function extractHostname(url: string | null | undefined): string | null {
 }
 
 function canonicalProjectKey(cleanName: string, resourceType: string): string {
-  const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let slug = cleanName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
   if (slug === 'pulse-dashboard' || slug === 'pulse-ops-dashboard') {
     return 'application:pulse-dashboard';
+  }
+  // Merge Mac mini "*-standby" failover mirrors into their Primary VPS project row
+  slug = slug.replace(/-standby$/, '');
+  if (slug === 'bridgy') {
+    slug = 'bridgy-landingpage';
   }
   return `${resourceType}:${slug}`;
 }
@@ -164,12 +172,17 @@ export function buildUnifiedFleet(params: {
       let entry = grouped.get(key);
       if (!entry) {
         entry = {
-          displayName: cleanName,
+          displayName: cleanName.replace(/-standby$/i, ''),
           rawNames: new Set<string>(),
           resourceType,
           hosts: [],
         };
         grouped.set(key, entry);
+      } else if (
+        group.instance.role === 'primary' &&
+        !/-standby$/i.test(cleanName)
+      ) {
+        entry.displayName = cleanName;
       }
 
       entry.rawNames.add(res.name);

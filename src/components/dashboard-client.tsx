@@ -1293,9 +1293,13 @@ export function DashboardClient({ snapshot }: DashboardClientProps) {
                                   : ''
                               }`
                             : 'Failover Active'
-                          : snapshot.failover.failover.ok
-                            ? `Standby · ${snapshot.failover.failover.latencyMs ?? 0}ms`
-                            : 'Standby Offline'}
+                          : isPrimary
+                            ? snapshot.failover.primary.ok
+                              ? `Primary · ${snapshot.failover.primary.latencyMs ?? 0}ms`
+                              : 'Offline · Failover Active'
+                            : snapshot.failover.failover.ok
+                              ? `Standby · ${snapshot.failover.failover.latencyMs ?? 0}ms`
+                              : 'Standby Offline'}
                       </p>
                     </div>
                   </div>

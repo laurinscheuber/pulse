@@ -1,22 +1,21 @@
 name = "pulse-failover"
 main = "worker.mjs"
-compatibility_date = "2025-12-01"
+compatibility_date = "2026-12-08"
 
-# Active route (enable the stateless critical domains once mirrored on Mac mini):
-# routes = [
-#   { pattern = "pulse.scheuber.dev/*", zone_name = "scheuber.dev" },
-#   { pattern = "privattools.ch/*", zone_name = "privattools.ch" },
-#   { pattern = "www.privattools.ch/*", zone_name = "privattools.ch" },
-#   { pattern = "privattools.com/*", zone_name = "privattools.com" },
-#   { pattern = "www.privattools.com/*", zone_name = "privattools.com" },
-#   { pattern = "physiotherapie-alkevanleeuwen.ch/*", zone_name = "physiotherapie-alkevanleeuwen.ch" },
-#   { pattern = "www.physiotherapie-alkevanleeuwen.ch/*", zone_name = "physiotherapie-alkevanleeuwen.ch" },
-#   { pattern = "feuerwerkszauber.ch/*", zone_name = "feuerwerkszauber.ch" },
-#   { pattern = "www.feuerwerkszauber.ch/*", zone_name = "feuerwerkszauber.ch" },
-#   { pattern = "scheuber-it.ch/*", zone_name = "scheuber-it.ch" },
-#   { pattern = "www.scheuber-it.ch/*", zone_name = "scheuber-it.ch" },
-#   { pattern = "volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
-#   { pattern = "www.volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
-#   { pattern = "bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
-#   { pattern = "www.bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
-# ]
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+routes = [
+  { pattern = "pulse.scheuber.dev/*", zone_name = "scheuber.dev" },
+  { pattern = "scheuber-it.ch/*", zone_name = "scheuber-it.ch" },
+  { pattern = "www.scheuber-it.ch/*", zone_name = "scheuber-it.ch" },
+  { pattern = "physiotherapie-alkevanleeuwen.ch/*", zone_name = "physiotherapie-alkevanleeuwen.ch" },
+  { pattern = "www.physiotherapie-alkevanleeuwen.ch/*", zone_name = "physiotherapie-alkevanleeuwen.ch" },
+  { pattern = "volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
+  { pattern = "www.volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
+  { pattern = "bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
+  { pattern = "www.bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
+]
