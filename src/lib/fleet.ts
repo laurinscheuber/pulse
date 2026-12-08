@@ -64,6 +64,17 @@ export function isWarmStandbyName(rawName: string): boolean {
   return WARM_STANDBY_PATTERNS.some((rx) => rx.test(cleaned));
 }
 
+export function isParkedWarmStandby(
+  rawName: string,
+  status: string,
+  rawStatus?: string | null
+): boolean {
+  if (!isWarmStandbyName(rawName)) return false;
+  if (status === 'stopped') return true;
+  const raw = (rawStatus ?? '').toLowerCase();
+  return raw.startsWith('exited') || raw.startsWith('stopped');
+}
+
 export function isDefaultCriticalName(rawName: string): boolean {
   const cleaned = cleanResourceName(rawName);
   return DEFAULT_CRITICAL_PATTERNS.some((rx) => rx.test(cleaned));
@@ -275,7 +286,9 @@ export function buildUnifiedFleet(params: {
         primaryRunning &&
         hasWarmStandby &&
         h.instanceRole === 'failover' &&
-        h.status === 'stopped'
+        (h.status === 'stopped' ||
+          h.rawStatus.toLowerCase().startsWith('exited') ||
+          h.rawStatus.toLowerCase().startsWith('stopped'))
       ) {
         continue;
       }

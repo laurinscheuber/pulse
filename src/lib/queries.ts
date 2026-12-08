@@ -46,7 +46,7 @@ import {
 } from '@/lib/host-metrics';
 import type { ResponseTimePoint } from '@/lib/clients/uptimerobot';
 import { formatDeltaPercent } from '@/lib/format';
-import { isWarmStandbyName } from '@/lib/fleet';
+import { isParkedWarmStandby } from '@/lib/fleet';
 
 export type SeoPeriodDays = 7 | 28 | 90;
 
@@ -504,11 +504,10 @@ export async function getDashboardSnapshot(options?: {
       });
     }
     for (const r of g.resources) {
-      const isParkedWarmStandby =
+      const parked =
         g.instance.role === 'failover' &&
-        isWarmStandbyName(r.name) &&
-        r.status === 'stopped';
-      if (isParkedWarmStandby) continue;
+        isParkedWarmStandby(r.name, r.status, r.rawStatus);
+      if (parked) continue;
       if (r.status === 'degraded' || r.status === 'restarting' || r.status === 'stopped') {
         incidents.push({
           id: `coolify:resource:${r.id}`,
@@ -933,10 +932,14 @@ export async function getDashboardSnapshot(options?: {
   if (totalInstances > 0) {
     const serverRatio = reachableInstances / totalInstances;
     const degradedCount = resources.filter(
-      (r) => r.status === 'degraded' || r.status === 'restarting'
+      (r) =>
+        (r.status === 'degraded' || r.status === 'restarting') &&
+        !isParkedWarmStandby(r.name, r.status, r.rawStatus)
     ).length;
     const stoppedCount = resources.filter(
-      (r) => r.status === 'stopped' && !isWarmStandbyName(r.name)
+      (r) =>
+        r.status === 'stopped' &&
+        !isParkedWarmStandby(r.name, r.status, r.rawStatus)
     ).length;
     const totalRes = Math.max(1, resources.length);
     // Degraded/restarting containers penalize heavier than intentionally stopped ones
