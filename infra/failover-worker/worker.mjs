@@ -1,5 +1,5 @@
 /**
- * Multi-Domain Active-Passive Cloudflare Failover Worker (v2.2)
+ * Multi-Domain Active-Passive Cloudflare Failover Worker (v2.3)
  *
  * Routes public traffic to Primary Cloud VPS origin and transparently fails over
  * to the Mac mini standby origin (via Cloudflare Tunnel) when Primary returns a
@@ -92,6 +92,7 @@ const ROUTES = {
     primary: 'https://privattools-vps.scheuber.dev',
     failover: 'https://privattools-mac.scheuber.dev',
     healthPath: '/',
+    primarySite: true,
   },
   'www.privattools.ch': {
     label: 'PrivatTools (www)',
@@ -116,9 +117,22 @@ const ROUTES = {
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',
+    primarySite: true,
   },
   'www.feuerwerkszauber.ch': {
     label: 'Feuerwerkszauber (www)',
+    primary: 'https://feuerwerkszauber-vps.scheuber.dev',
+    failover: 'https://feuerwerkszauber-mac.scheuber.dev',
+    healthPath: '/',
+  },
+  'feuerwerkzauber.ch': {
+    label: 'Feuerwerkzauber (alias)',
+    primary: 'https://feuerwerkszauber-vps.scheuber.dev',
+    failover: 'https://feuerwerkszauber-mac.scheuber.dev',
+    healthPath: '/',
+  },
+  'www.feuerwerkzauber.ch': {
+    label: 'Feuerwerkzauber (alias www)',
     primary: 'https://feuerwerkszauber-vps.scheuber.dev',
     failover: 'https://feuerwerkszauber-mac.scheuber.dev',
     healthPath: '/',
@@ -351,7 +365,7 @@ function renderDiagnosticsHtml(report) {
       <pre>${escapeHtml(JSON.stringify(report, null, 2))}</pre>
     </details>
 
-    <p class="foot">Cloudflare Active-Passive Edge Failover · pulse-failover v2.2</p>
+    <p class="foot">Cloudflare Active-Passive Edge Failover · pulse-failover v2.3</p>
   </main>
 </body>
 </html>`;
@@ -361,6 +375,8 @@ function buildUpstreamHeaders(request, publicHost, failoverActive) {
   const headers = new Headers(request.headers);
   headers.set('X-Forwarded-Proto', 'https');
   headers.set('X-Forwarded-Host', publicHost);
+  headers.set('X-Pulse-Proto', 'https');
+  headers.set('X-Pulse-Public-Host', publicHost);
   headers.set('X-Pulse-Failover-Active', failoverActive ? 'true' : 'false');
   headers.delete('host');
   headers.delete('cf-connecting-ip');

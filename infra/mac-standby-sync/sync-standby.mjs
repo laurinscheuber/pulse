@@ -59,6 +59,20 @@ const APP_PAIRS = [
     macUuid: 'sizi1qfotbv3qzxy32otiqba',
     excludeEnvKeys: new Set(),
   },
+  {
+    name: 'privattools-standby',
+    kind: 'git',
+    vpsUuid: 'dy3rlfm0ccwa5gny42tnoy9x',
+    macUuid: 'sdyzto9kww1j06fnn2rycfit',
+    excludeEnvKeys: new Set(),
+  },
+  {
+    name: 'feuerwerkszauber-standby',
+    kind: 'git',
+    vpsUuid: 'wo86rsxyslawtm2yr38dv5yk',
+    macUuid: 'dwzkppe4i1evzynnypuxx5yt',
+    excludeEnvKeys: new Set(),
+  },
 ];
 
 function log(msg) {

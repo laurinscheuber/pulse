@@ -18,4 +18,10 @@ routes = [
   { pattern = "www.volleymutschellen.ch/*", zone_name = "volleymutschellen.ch" },
   { pattern = "bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
   { pattern = "www.bridgy-plugin.ch/*", zone_name = "bridgy-plugin.ch" },
+  { pattern = "privattools.ch/*", zone_name = "privattools.ch" },
+  { pattern = "www.privattools.ch/*", zone_name = "privattools.ch" },
+  { pattern = "privattools.com/*", zone_name = "privattools.com" },
+  { pattern = "www.privattools.com/*", zone_name = "privattools.com" },
+  { pattern = "feuerwerkszauber.ch/*", zone_name = "feuerwerkszauber.ch" },
+  { pattern = "www.feuerwerkszauber.ch/*", zone_name = "feuerwerkszauber.ch" },
 ]

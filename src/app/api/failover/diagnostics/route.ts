@@ -104,6 +104,22 @@ const HA_SITES: ReadonlyArray<{
     failover: 'https://bridgy-mac.scheuber.dev',
     healthPath: '/',
   },
+  {
+    id: 'privattools',
+    label: 'PrivatTools',
+    domain: 'privattools.ch',
+    primary: 'https://privattools-vps.scheuber.dev',
+    failover: 'https://privattools-mac.scheuber.dev',
+    healthPath: '/',
+  },
+  {
+    id: 'feuerwerkszauber',
+    label: 'Feuerwerkszauber',
+    domain: 'feuerwerkszauber.ch',
+    primary: 'https://feuerwerkszauber-vps.scheuber.dev',
+    failover: 'https://feuerwerkszauber-mac.scheuber.dev',
+    healthPath: '/',
+  },
 ];
 
 async function probeOrigin(
@@ -156,12 +172,25 @@ async function probeOrigin(
       payload,
     };
   } catch (err) {
+    const causeCode =
+      err instanceof Error &&
+      'cause' in err &&
+      typeof (err as { cause?: { code?: unknown } }).cause?.code === 'string'
+        ? (err as { cause?: { code?: string } }).cause?.code
+        : null;
+    const isMissingMacTunnel =
+      causeCode === 'ENOTFOUND' && origin.includes('-mac.scheuber.dev');
     return {
       origin,
       ok: false,
       httpStatus: null,
       latencyMs: Date.now() - started,
-      error: err instanceof Error ? err.message : 'Unreachable',
+      error: isMissingMacTunnel
+        ? 'Tunnel public hostname not configured yet (DNS ENOTFOUND)'
+        : err instanceof Error
+          ? err.message
+          : 'Unreachable',
+      tunnelMissing: isMissingMacTunnel,
     };
   }
 }

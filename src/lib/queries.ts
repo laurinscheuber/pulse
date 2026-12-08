@@ -598,22 +598,31 @@ export async function getDashboardSnapshot(options?: {
     if (!cert.valid || (cert.daysRemaining !== null && cert.daysRemaining < 0)) {
       sslInvalidCount += 1;
       if (isActiveApp) {
-        activeSslCriticalCount += 1;
+        const isPendingMacTunnel =
+          /-mac\.scheuber\.dev$/i.test(cert.hostname) &&
+          /ENOTFOUND/i.test(cert.error ?? '');
+        if (!isPendingMacTunnel) {
+          activeSslCriticalCount += 1;
+        }
         const isAltName = /ALTNAME|CERT_COMMON_NAME/i.test(cert.error ?? '');
         incidents.push({
           id: `ssl:${cert.hostname}`,
           source: 'ssl',
-          severity: 'critical',
+          severity: isPendingMacTunnel ? 'warning' : 'critical',
           title: `SSL ${cert.hostname}`,
-          detail: cert.error
-            ? `TLS error: ${cert.error}${cert.issuer ? ` (issuer: ${cert.issuer})` : ''}`
-            : 'TLS certificate is invalid or expired',
-          remediation: isAltName
-            ? 'DNS points to a server presenting a certificate for a different domain. Verify A/AAAA records & Cloudflare Proxy (orange cloud), or redeploy in Coolify so Traefik issues a fresh Let’s Encrypt cert.'
-            : 'Check Coolify Traefik logs for Let’s Encrypt ACME renewal errors or verify Cloudflare Universal SSL is active.',
-          actionUrl: `https://${cert.hostname}`,
-          actionLabel: 'Test HTTPS',
-          href: '#domains',
+          detail: isPendingMacTunnel
+            ? 'Standby Tunnel route not configured yet (DNS ENOTFOUND)'
+            : cert.error
+              ? `TLS error: ${cert.error}${cert.issuer ? ` (issuer: ${cert.issuer})` : ''}`
+              : 'TLS certificate is invalid or expired',
+          remediation: isPendingMacTunnel
+            ? 'Add this public hostname route in Cloudflare Zero Trust → Tunnels → Mac-Mini-Coolify pointing to http://localhost:80.'
+            : isAltName
+              ? 'DNS points to a server presenting a certificate for a different domain. Verify A/AAAA records & Cloudflare Proxy (orange cloud), or redeploy in Coolify so Traefik issues a fresh Let’s Encrypt cert.'
+              : 'Check Coolify Traefik logs for Let’s Encrypt ACME renewal errors or verify Cloudflare Universal SSL is active.',
+          actionUrl: isPendingMacTunnel ? '/failover' : `https://${cert.hostname}`,
+          actionLabel: isPendingMacTunnel ? 'Open Failover' : 'Test HTTPS',
+          href: isPendingMacTunnel ? '/failover' : '#domains',
         });
       }
     } else if (cert.daysRemaining !== null && cert.daysRemaining <= 14) {
